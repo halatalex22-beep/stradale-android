@@ -20,21 +20,59 @@ import androidx.compose.ui.unit.dp
 import com.stradale.game.R
 import com.stradale.game.model.BodyType
 
+private val whiteStudioCarIds = setOf(
+    "audi_a3_sportback_16",
+    "bmw_320i_2008",
+    "mini_cooper_s_2006",
+    "volvo_c30_t5",
+    "mercedes_b180_2010",
+    "vw_golf_gti_sapao",
+    "porsche_911_gt3",
+    "ferrari_purosangue",
+    "koenigsegg_jesko_attack"
+)
+
+/**
+ * 1-to-1 unique drawable mapping for every single car model in [com.stradale.game.data.CarCatalog].
+ * No two cars in the catalog share the same image.
+ */
 @DrawableRes
 fun carDrawableFor(modelId: String?, bodyType: BodyType): Int = when (modelId) {
-    "mini_cooper_s_2006" -> R.drawable.car_mini_cooper
-    "bmw_320i_2008", "bmw_328i_e36", "bmw_m3_competition", "bmw_m5_f90",
-    "honda_civic_lxr", "vw_passat_cc_v6", "mercedes_cla_200", "audi_rs3_sedan",
-    "chevrolet_opala_41" -> R.drawable.car_bmw_320i
+    // 6 Starter Cars (studio renders)
     "audi_a3_sportback_16" -> R.drawable.car_audi_a3
-    "vw_golf_gti_sapao", "vw_golf_gti_mk75" -> R.drawable.car_golf_gti
+    "bmw_320i_2008" -> R.drawable.car_bmw_320i
+    "mini_cooper_s_2006" -> R.drawable.car_mini_cooper
     "volvo_c30_t5" -> R.drawable.car_volvo_c30
     "mercedes_b180_2010" -> R.drawable.car_mercedes_b180
+    "vw_golf_gti_sapao" -> R.drawable.car_golf_gti
+
+    // Level 1-2 Daily & Classics
+    "honda_civic_lxr" -> R.drawable.car_honda_civic
+    "chevrolet_opala_41" -> R.drawable.car_opala
+    "vw_passat_cc_v6" -> R.drawable.car_passat_cc
+    "bmw_328i_e36" -> R.drawable.car_bmw_e36
+    "mazda_mx5_na" -> R.drawable.car_miata_na
+    "mercedes_cla_200" -> R.drawable.car_mercedes_cla
+
+    // Level 3-4 Performance & Sports
+    "vw_golf_gti_mk75" -> R.drawable.car_golf_mk75
+    "audi_rs3_sedan" -> R.drawable.car_audi_rs3
+    "bmw_m3_competition" -> R.drawable.car_bmw_m3
+    "bmw_m5_f90" -> R.drawable.car_bmw_m5
+    "mercedes_amg_gts" -> R.drawable.car_amg_gts
+    "nissan_gtr_r35" -> R.drawable.car_gtr_nismo
+
+    // Level 5-8 Supercars, Legends & Car Pass
+    "porsche_911_gt3" -> R.drawable.car_porsche_gt3
+    "audi_r8_v10_gt" -> R.drawable.car_audi_r8
+    "lamborghini_huracan_sto" -> R.drawable.car_huracan_sto
     "ferrari_purosangue" -> R.drawable.car_purosangue
-    "porsche_911_gt3", "mazda_mx5_na", "mercedes_amg_gts", "nissan_gtr_r35",
-    "audi_r8_v10_gt", "lamborghini_huracan_sto" -> R.drawable.car_porsche_gt3
-    "koenigsegg_jesko_attack", "bugatti_chiron_ss", "pagani_zonda_r",
-    "mclaren_senna", "lamborghini_aventador_svj" -> R.drawable.car_hypercar
+    "lamborghini_aventador_svj" -> R.drawable.car_aventador_svj
+    "mclaren_senna" -> R.drawable.car_mclaren_senna
+    "pagani_zonda_r" -> R.drawable.car_pagani_zonda
+    "bugatti_chiron_ss" -> R.drawable.car_bugatti_chiron
+    "koenigsegg_jesko_attack" -> R.drawable.car_hypercar
+
     else -> when (bodyType) {
         BodyType.HATCH -> R.drawable.car_audi_a3
         BodyType.SEDA, BodyType.COUPE -> R.drawable.car_bmw_320i
@@ -60,7 +98,9 @@ fun customerAvatarDrawableFor(customerName: String): Int {
 }
 
 /**
- * Displays a high-resolution studio automotive render matched to the vehicle model.
+ * Displays a crisp vehicle image tailored to the exact car model.
+ * White-background studio renders use [ContentScale.Fit]; full-bleed real photos
+ * are cleanly framed with rounded corners and [ContentScale.Crop].
  */
 @Composable
 fun CarIllustration(
@@ -69,11 +109,13 @@ fun CarIllustration(
     modifier: Modifier = Modifier,
     contentDescription: String? = null
 ) {
+    val isStudio = modelId in whiteStudioCarIds
+    val shape = RoundedCornerShape(14.dp)
     Image(
         painter = painterResource(id = carDrawableFor(modelId, bodyType)),
         contentDescription = contentDescription,
-        contentScale = ContentScale.Fit,
-        modifier = modifier
+        contentScale = if (isStudio) ContentScale.Fit else ContentScale.Crop,
+        modifier = if (isStudio) modifier else modifier.clip(shape)
     )
 }
 
