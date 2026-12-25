@@ -125,7 +125,7 @@ object StradaleEngine {
         val riskRoll = random.nextDouble()
         val (trustTitle, riskPercent) = when {
             isVip || riskRoll < 0.70 -> "Confiável" to 0
-            riskRoll < 0.90 -> "Perfil moderado" to 4
+            riskRoll < 0.90 -> "Moderado" to 4
             else -> "Alto risco" to 10
         }
 
