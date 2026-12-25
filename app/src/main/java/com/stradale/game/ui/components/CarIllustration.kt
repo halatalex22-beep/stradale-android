@@ -61,6 +61,9 @@ fun carDrawableFor(modelId: String?, bodyType: BodyType): Int = when (modelId) {
     "bmw_m3_competition" -> R.drawable.car_bmw_m3
     "bmw_m5_f90" -> R.drawable.car_bmw_m5
     "mercedes_amg_gts" -> R.drawable.car_amg_gts
+    "mitsubishi_lancer_evo9" -> R.drawable.car_lancer_evo9
+    "toyota_supra_mk4" -> R.drawable.car_supra_mk4
+    "nissan_skyline_r34" -> R.drawable.car_skyline_r34
     "nissan_gtr_r35" -> R.drawable.car_gtr_nismo
 
     // Level 5-8 Supercars, Legends & Car Pass

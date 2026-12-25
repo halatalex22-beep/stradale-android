@@ -229,6 +229,42 @@ object CarCatalog {
             accentColorHex = 0xFFCA8A04
         ),
         CarModel(
+            id = "mitsubishi_lancer_evo9",
+            name = "Mitsubishi Lancer Evo IX MR",
+            brand = "Mitsubishi",
+            year = 2006,
+            bodyType = BodyType.SEDA,
+            horsepower = 291,
+            rarity = CarRarity.INCOMUM,
+            basePrice = 245_000L,
+            minLevel = 2,
+            accentColorHex = 0xFFEAB308
+        ),
+        CarModel(
+            id = "toyota_supra_mk4",
+            name = "Toyota Supra MK4 Turbo",
+            brand = "Toyota",
+            year = 1998,
+            bodyType = BodyType.COUPE,
+            horsepower = 320,
+            rarity = CarRarity.RARO,
+            basePrice = 490_000L,
+            minLevel = 3,
+            accentColorHex = 0xFFDC2626
+        ),
+        CarModel(
+            id = "nissan_skyline_r34",
+            name = "Nissan Skyline GT-R R34",
+            brand = "Nissan",
+            year = 1999,
+            bodyType = BodyType.COUPE,
+            horsepower = 280,
+            rarity = CarRarity.RARO,
+            basePrice = 620_000L,
+            minLevel = 3,
+            accentColorHex = 0xFF1D4ED8
+        ),
+        CarModel(
             id = "nissan_gtr_r35",
             name = "Nissan GT-R R35 Nismo",
             brand = "Nissan",
@@ -431,5 +467,64 @@ object CarCatalog {
         LeaderboardEntry(0, "Turbo Sul Garage", "Leticia Bastos", 780_000L, 24),
         LeaderboardEntry(0, "Rota 66 Multimarcas", "André Silveira", 520_000L, 12),
         LeaderboardEntry(0, "Box 19 Automóveis", "Vitor Hugo", 390_000L, 5)
+    )
+
+    val showraceEvents: List<com.stradale.game.model.ShowraceEvent> = listOf(
+        com.stradale.game.model.ShowraceEvent(
+            id = "street_interlagos",
+            title = "Track Day Interlagos",
+            category = "STREET · INICIANTE",
+            trackName = "Autódromo de Interlagos · SP",
+            entryFee = 0L,
+            targetPowerScore = 155,
+            cashReward = 35_000L,
+            pistonsReward = 120,
+            trophiesReward = 1,
+            rivalName = "Caio Monteiro",
+            rivalCarName = "VW Golf GTI Stage 1",
+            accentColorHex = 0xFF10B981
+        ),
+        com.stradale.game.model.ShowraceEvent(
+            id = "drag_402m",
+            title = "Arrancada 402m Turbo",
+            category = "DRAG · PREPARADOS",
+            trackName = "Velopark · Nova Santa Rita",
+            entryFee = 15_000L,
+            targetPowerScore = 310,
+            cashReward = 95_000L,
+            pistonsReward = 280,
+            trophiesReward = 2,
+            rivalName = "Leticia Bastos",
+            rivalCarName = "Mitsubishi Lancer Evo IX",
+            accentColorHex = 0xFF3B82F6
+        ),
+        com.stradale.game.model.ShowraceEvent(
+            id = "tuning_meet",
+            title = "Encontro Tuning Show",
+            category = "SHOW & STAGE",
+            trackName = "Sambódromo Anhembi · SP",
+            entryFee = 40_000L,
+            targetPowerScore = 460,
+            cashReward = 220_000L,
+            pistonsReward = 550,
+            trophiesReward = 3,
+            rivalName = "Gustavo Rezende",
+            rivalCarName = "Nissan Skyline GT-R R34",
+            accentColorHex = 0xFFA855F7
+        ),
+        com.stradale.game.model.ShowraceEvent(
+            id = "copa_stradale_gt",
+            title = "Copa Stradale GT",
+            category = "ELITE · SUPERESPORTIVOS",
+            trackName = "Circuito GP Stradale",
+            entryFee = 100_000L,
+            targetPowerScore = 680,
+            cashReward = 600_000L,
+            pistonsReward = 1_200,
+            trophiesReward = 5,
+            rivalName = "Enzo Ferrari Jr.",
+            rivalCarName = "Porsche 911 GT3 (992)",
+            accentColorHex = 0xFFF59E0B
+        )
     )
 }

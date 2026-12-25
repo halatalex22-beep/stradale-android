@@ -48,7 +48,8 @@ data class OwnedCar(
     val purchasePrice: Long,
     val currentValuation: Long,
     val inCollection: Boolean = false,
-    val acquiredAtMillis: Long = 0L
+    val acquiredAtMillis: Long = 0L,
+    val appliedUpgrades: List<String> = emptyList()
 )
 
 @Serializable
@@ -136,7 +137,8 @@ data class GameState(
     val googleEmail: String? = null,
     val customPhotoPath: String? = null,
     val googleBonusClaimed: Boolean = false,
-    val activeChats: List<NegotiationChat> = emptyList()
+    val activeChats: List<NegotiationChat> = emptyList(),
+    val showraceWins: Int = 0
 )
 
 @Serializable
@@ -179,6 +181,37 @@ enum class ChatTactic(
     GARANTIA_1_ANO("Garantia 1 ano", "+20% · -R$ 2,5 mil", 20, 2_500L, false),
     URGENCIA("Outro interessado", "+12% · Arriscado", 12, 0L, true)
 }
+
+enum class TuningUpgrade(
+    val title: String,
+    val shortBadge: String,
+    val effectSummary: String,
+    val hpBonusPercent: Int,
+    val valueBonusPercent: Int,
+    val showraceBonus: Int,
+    val priceFraction: Double
+) {
+    STAGE_1_REMAP("Stage 1 · Remap ECU", "STAGE 1", "+15% cv · +12% valor", 15, 12, 20, 0.08),
+    EXHAUST_DOWNPIPE("Escape & Downpipe Inox", "ESCAPE", "+12% cv · +10% valor", 12, 10, 16, 0.07),
+    WHEELS_SUSPENSION("Rodas Forjadas & Coilover", "RODAS", "+6% cv · +14% valor", 6, 14, 24, 0.09),
+    CARBON_AERO("Kit Aero Carbono", "AERO", "+8% cv · +16% valor", 8, 16, 30, 0.12),
+    TURBO_PRO("Turbina / Supercharger Pro", "TURBO PRO", "+32% cv · +25% valor", 32, 25, 42, 0.18)
+}
+
+data class ShowraceEvent(
+    val id: String,
+    val title: String,
+    val category: String,
+    val trackName: String,
+    val entryFee: Long,
+    val targetPowerScore: Int,
+    val cashReward: Long,
+    val pistonsReward: Int,
+    val trophiesReward: Int,
+    val rivalName: String,
+    val rivalCarName: String,
+    val accentColorHex: Long
+)
 
 @Serializable
 enum class PlayerGender(val label: String) {

@@ -440,4 +440,86 @@ object StradaleEngine {
 
     fun playerRank(state: GameState): Int =
         buildLeaderboard(state).firstOrNull { it.isPlayer }?.rank ?: 1
+
+    // --- Car Tuning & Showrace Engine ---
+
+    fun effectiveHorsepower(car: OwnedCar, model: CarModel?): Int {
+        val baseHp = model?.horsepower ?: 120
+        val bonusPct = car.appliedUpgrades
+            .mapNotNull { name -> com.stradale.game.model.TuningUpgrade.entries.firstOrNull { it.name == name } }
+            .sumOf { it.hpBonusPercent }
+        return (baseHp * (1.0 + bonusPct / 100.0)).toInt()
+    }
+
+    fun tuningStageLabel(car: OwnedCar): String? = when (car.appliedUpgrades.size) {
+        0 -> null
+        1 -> "STAGE 1"
+        2, 3 -> "STAGE 2"
+        4 -> "STAGE 3"
+        else -> "FULL TUNED"
+    }
+
+    fun upgradeCost(car: OwnedCar, upgrade: com.stradale.game.model.TuningUpgrade): Long {
+        val base = CarCatalog.findById(car.modelId)?.basePrice ?: car.purchasePrice
+        return (((base * upgrade.priceFraction) / 500.0).roundToLong() * 500L).coerceAtLeast(2_500L)
+    }
+
+    fun showracePowerScore(car: OwnedCar, model: CarModel?): Int {
+        val hp = effectiveHorsepower(car, model)
+        val tuningBonus = car.appliedUpgrades
+            .mapNotNull { name -> com.stradale.game.model.TuningUpgrade.entries.firstOrNull { it.name == name } }
+            .sumOf { it.showraceBonus }
+        val rarityBonus = when (model?.rarity) {
+            CarRarity.COMUM -> 0
+            CarRarity.INCOMUM -> 25
+            CarRarity.RARO -> 60
+            CarRarity.EPICO -> 110
+            CarRarity.LENDARIO -> 180
+            null -> 0
+        }
+        return hp + tuningBonus + rarityBonus
+    }
+
+    fun applyTuningUpgrade(
+        state: GameState,
+        ownedCarId: String,
+        upgrade: com.stradale.game.model.TuningUpgrade
+    ): GameState? {
+        val car = state.ownedCars.firstOrNull { it.instanceId == ownedCarId } ?: return null
+        if (upgrade.name in car.appliedUpgrades) return null
+        val cost = upgradeCost(car, upgrade)
+        if (state.cash < cost) return null
+
+        val valueBoost = ((car.currentValuation * (upgrade.valueBonusPercent / 100.0)) / 500.0).roundToLong() * 500L
+        val updatedCar = car.copy(
+            currentValuation = car.currentValuation + valueBoost.coerceAtLeast(1_000L),
+            appliedUpgrades = car.appliedUpgrades + upgrade.name
+        )
+        val updated = state.copy(
+            cash = state.cash - cost,
+            ownedCars = state.ownedCars.map { if (it.instanceId == ownedCarId) updatedCar else it }
+        )
+        val newPat = calculatePatrimonio(updated)
+        return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
+    }
+
+    fun completeShowrace(
+        state: GameState,
+        event: com.stradale.game.model.ShowraceEvent,
+        won: Boolean
+    ): GameState {
+        val afterFee = (state.cash - event.entryFee).coerceAtLeast(0L)
+        val updated = if (won) {
+            state.copy(
+                cash = afterFee + event.cashReward,
+                pistons = state.pistons + event.pistonsReward,
+                trophies = state.trophies + event.trophiesReward,
+                showraceWins = state.showraceWins + 1
+            )
+        } else {
+            state.copy(cash = afterFee)
+        }
+        val newPat = calculatePatrimonio(updated)
+        return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
+    }
 }

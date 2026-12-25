@@ -467,6 +467,37 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         showFeedback("Recompensa da etapa $stageNumber resgatada!", true)
     }
 
+    fun tuneCar(ownedCarId: String, upgrade: com.stradale.game.model.TuningUpgrade) {
+        val current = _uiState.value.gameState
+        val car = current.ownedCars.firstOrNull { it.instanceId == ownedCarId } ?: return
+        if (upgrade.name in car.appliedUpgrades) {
+            showFeedback("${upgrade.title} já está instalado neste carro!", false)
+            return
+        }
+        val cost = StradaleEngine.upgradeCost(car, upgrade)
+        if (current.cash < cost) {
+            showFeedback("Caixa insuficiente (${CurrencyFormatter.formatCompactBrl(cost)} necessários).", false)
+            return
+        }
+        val updated = StradaleEngine.applyTuningUpgrade(current, ownedCarId, upgrade) ?: return
+        persistAndUpdate(updated)
+        showFeedback("${upgrade.title} instalado! Carro valorizado e mais potente!", true)
+    }
+
+    fun recordShowraceResult(event: com.stradale.game.model.ShowraceEvent, won: Boolean) {
+        val current = _uiState.value.gameState
+        val updated = StradaleEngine.completeShowrace(current, event, won)
+        persistAndUpdate(updated)
+        if (won) {
+            showFeedback(
+                "Vitória no ${event.title}! +${CurrencyFormatter.formatCompactBrl(event.cashReward)} e +${event.pistonsReward} Pistões!",
+                true
+            )
+        } else {
+            showFeedback("Rival venceu o ${event.title}! Faça Tuning no seu carro e tente de novo!", false)
+        }
+    }
+
     fun updateStoreName(newName: String) {
         val trimmed = newName.trim().take(28)
         if (trimmed.isEmpty()) return

@@ -62,6 +62,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.stradale.game.R
 import com.stradale.game.data.CarCatalog
 import com.stradale.game.domain.StradaleEngine
@@ -70,6 +72,8 @@ import com.stradale.game.model.BoostType
 import com.stradale.game.model.Employee
 import com.stradale.game.model.GameState
 import com.stradale.game.model.SaleRecord
+import com.stradale.game.model.ShowraceEvent
+import com.stradale.game.model.TuningUpgrade
 import com.stradale.game.ui.components.CarIllustration
 import com.stradale.game.ui.components.CustomerAvatar
 import com.stradale.game.ui.theme.StradaleColors
@@ -80,6 +84,8 @@ fun LojaScreen(
     gameState: GameState,
     onHireEmployee: (String) -> Unit,
     onBuyBoost: (BoostType) -> Unit,
+    onTuneCar: (ownedCarId: String, upgrade: TuningUpgrade) -> Unit,
+    onCompleteShowrace: (event: ShowraceEvent, won: Boolean) -> Unit,
     onUpdateStoreName: (String) -> Unit,
     @Suppress("UNUSED_PARAMETER") onResetProgress: () -> Unit
 ) {
@@ -99,47 +105,40 @@ fun LojaScreen(
             .fillMaxSize()
             .background(StradaleColors.Background)
     ) {
-        // Segmented Sub-Tab Bar (Visão Geral / Equipe / Oficina)
-        Surface(
+        // Scrollable Segmented Sub-Tab Bar (Visão Geral / Tuning / Showrace / Equipe / Oficina)
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 10.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = Color(0xFFE6ECE9),
-            border = BorderStroke(1.dp, StradaleColors.Divider)
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                val tabs = listOf("Visão Geral", "Equipe (${gameState.hiredEmployeeIds.size}/4)", "Oficina")
-                tabs.forEachIndexed { idx, label ->
-                    val active = selectedSubTab == idx
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { selectedSubTab = idx },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (active) StradaleColors.DeepEmerald else Color.Transparent,
-                        shadowElevation = if (active) 2.dp else 0.dp
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(vertical = 9.dp, horizontal = 6.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                fontSize = 12.sp,
-                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                color = if (active) StradaleColors.LimeNeon else StradaleColors.TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+            val tabs = listOf(
+                "Visão Geral",
+                "Tuning",
+                "Showrace",
+                "Equipe (${gameState.hiredEmployeeIds.size}/4)",
+                "Oficina"
+            )
+            tabs.forEachIndexed { idx, label ->
+                val active = selectedSubTab == idx
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { selectedSubTab = idx },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (active) StradaleColors.DeepEmerald else Color.White,
+                    border = BorderStroke(1.dp, if (active) StradaleColors.LimeNeon else StradaleColors.Divider),
+                    shadowElevation = if (active) 3.dp else 1.dp
+                ) {
+                    Text(
+                        text = label,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                        fontSize = 12.sp,
+                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        color = if (active) StradaleColors.LimeNeon else StradaleColors.TextPrimary,
+                        maxLines = 1
+                    )
                 }
             }
         }
@@ -155,7 +154,15 @@ fun LojaScreen(
                 growthPct = growthPct,
                 onRenameClick = { showRenameDialog = true }
             )
-            1 -> LojaEquipeTab(
+            1 -> LojaTuningTab(
+                gameState = gameState,
+                onTuneCar = onTuneCar
+            )
+            2 -> LojaShowraceTab(
+                gameState = gameState,
+                onCompleteShowrace = onCompleteShowrace
+            )
+            3 -> LojaEquipeTab(
                 gameState = gameState,
                 passivePerMin = passivePerMin,
                 employeeBonus = employeeBonus,
