@@ -3,20 +3,36 @@
     android:height="28dp"
     android:viewportWidth="28"
     android:viewportHeight="28">
-    <!-- Primary large wealth sparkle (emerald/mint) -->
+    <!-- Diamond outer silhouette shadow/base -->
     <path
-        android:fillColor="#34D399"
-        android:pathData="M15.5,4.0 C16.0,9.5 18.5,12.0 24.0,12.5 C18.5,13.0 16.0,15.5 15.5,21.0 C15.0,15.5 12.5,13.0 7.0,12.5 C12.5,12.0 15.0,9.5 15.5,4.0 Z" />
-    <!-- Inner bright core -->
+        android:fillColor="#0284C7"
+        android:pathData="M7.5,4.5 L20.5,4.5 L25.5,11.0 L14.0,24.5 L2.5,11.0 Z" />
+    <!-- Top left crown facet -->
     <path
-        android:fillColor="#A7F3D0"
-        android:pathData="M15.5,8.2 C15.8,10.8 17.2,12.2 19.8,12.5 C17.2,12.8 15.8,14.2 15.5,16.8 C15.2,14.2 13.8,12.8 11.2,12.5 C13.8,12.2 15.2,10.8 15.5,8.2 Z" />
-    <!-- Bottom-left medium sparkle -->
+        android:fillColor="#7DD3FC"
+        android:pathData="M7.5,4.5 L14.0,4.5 L10.0,11.0 L2.5,11.0 Z" />
+    <!-- Top center table facet (brightest specular) -->
     <path
-        android:fillColor="#6EE7B7"
-        android:pathData="M7.5,16.2 C7.8,18.9 9.1,20.2 11.8,20.5 C9.1,20.8 7.8,22.1 7.5,24.8 C7.2,22.1 5.9,20.8 3.2,20.5 C5.9,20.2 7.2,18.9 7.5,16.2 Z" />
-    <!-- Top-left accent star -->
+        android:fillColor="#E0F2FE"
+        android:pathData="M14.0,4.5 L20.5,4.5 L18.0,11.0 L10.0,11.0 Z" />
+    <!-- Top right crown facet -->
     <path
-        android:fillColor="#D9F94E"
-        android:pathData="M7.0,4.5 C7.2,6.2 8.0,7.0 9.7,7.2 C8.0,7.4 7.2,8.2 7.0,9.9 C6.8,8.2 6.0,7.4 4.3,7.2 C6.0,7.0 6.8,6.2 7.0,4.5 Z" />
+        android:fillColor="#38BDF8"
+        android:pathData="M20.5,4.5 L25.5,11.0 L18.0,11.0 Z" />
+    <!-- Bottom left pavilion facet -->
+    <path
+        android:fillColor="#0EA5E9"
+        android:pathData="M2.5,11.0 L10.0,11.0 L14.0,24.5 Z" />
+    <!-- Bottom center pavilion facet -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M10.0,11.0 L18.0,11.0 L14.0,24.5 Z" />
+    <!-- Bottom right pavilion facet (deepest shade for 3D depth) -->
+    <path
+        android:fillColor="#0369A1"
+        android:pathData="M18.0,11.0 L25.5,11.0 L14.0,24.5 Z" />
+    <!-- Crisp top-left white gleam -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8.5,5.6 L13.2,5.6 L10.6,9.8 L6.2,9.8 Z" />
 </vector>
