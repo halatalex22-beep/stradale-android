@@ -1,12 +1,16 @@
 package com.stradale.game
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,22 +21,24 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.LocalOffer
-import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,8 +48,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,7 +77,10 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(AndroidColor.WHITE, AndroidColor.WHITE)
+        )
         setContent {
             StradaleTheme {
                 StradaleApp()
@@ -101,35 +115,22 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
     Scaffold(
         containerColor = StradaleColors.Background,
         topBar = {
-            StradaleTopHud(gameState = uiState.gameState)
+            StradaleTopHud(
+                gameState = uiState.gameState,
+                onRankClick = {
+                    viewModel.openTrophyRoad(false)
+                    viewModel.selectTab(AppTab.RANKING)
+                }
+            )
         },
         bottomBar = {
-            NavigationBar(
-                containerColor = Color.White,
-                tonalElevation = 6.dp
-            ) {
-                val tabs = listOf(
-                    AppTab.VENDAS to Icons.Default.LocalOffer,
-                    AppTab.MERCADO to Icons.Default.DirectionsCar,
-                    AppTab.LOJA to Icons.Default.Storefront,
-                    AppTab.RANKING to Icons.Default.EmojiEvents
-                )
-                tabs.forEach { (tab, icon) ->
-                    NavigationBarItem(
-                        selected = uiState.selectedTab == tab,
-                        onClick = { viewModel.selectTab(tab) },
-                        icon = { Icon(icon, contentDescription = tab.label) },
-                        label = { Text(tab.label, fontWeight = FontWeight.SemiBold, fontSize = 11.sp) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = StradaleColors.RacingGreen,
-                            selectedTextColor = StradaleColors.RacingGreen,
-                            indicatorColor = StradaleColors.MintAccent.copy(alpha = 0.25f),
-                            unselectedIconColor = StradaleColors.TextSecondary,
-                            unselectedTextColor = StradaleColors.TextSecondary
-                        )
-                    )
+            StradaleBottomNavBar(
+                selectedTab = uiState.selectedTab,
+                onSelectTab = {
+                    if (it != AppTab.RANKING) viewModel.openTrophyRoad(false)
+                    viewModel.selectTab(it)
                 }
-            }
+            )
         }
     ) { innerPadding ->
         Box(
@@ -179,14 +180,13 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                 )
             }
 
-            // Floating feedback toast banner
             AnimatedVisibility(
                 visible = uiState.feedbackBanner != null,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 uiState.feedbackBanner?.let { banner ->
                     FeedbackToast(
@@ -204,84 +204,113 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
 }
 
 @Composable
-private fun StradaleTopHud(gameState: GameState) {
+private fun StradaleTopHud(
+    gameState: GameState,
+    onRankClick: () -> Unit
+) {
     val patrimonio = StradaleEngine.calculatePatrimonio(gameState)
+    val level = StradaleEngine.calculatePlayerLevel(gameState.totalSales)
     val rank = StradaleEngine.playerRank(gameState)
 
-    Surface(
-        color = Color.White,
-        shadowElevation = 2.dp
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF03261E), StradaleColors.RacingGreen)
+                )
+            )
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 10.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Brand + Level/Rank pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(StradaleColors.RacingGreen),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("S", color = StradaleColors.LimeNeon, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                    StradaleEmblem(modifier = Modifier.size(30.dp))
+                    Spacer(modifier = Modifier.width(9.dp))
+                    Column {
+                        Text(
+                            text = "STRADALE",
+                            fontWeight = FontWeight.Black,
+                            fontSize = 17.sp,
+                            letterSpacing = 1.6.sp,
+                            color = Color.White
+                        )
+                        Text(
+                            text = gameState.playerStoreName,
+                            fontSize = 11.sp,
+                            color = Color.White.copy(alpha = 0.65f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "STRADALE",
-                        fontWeight = FontWeight.Black,
-                        fontSize = 17.sp,
-                        letterSpacing = 1.sp,
-                        color = StradaleColors.TextPrimary
-                    )
                 }
 
                 Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .clickable(onClick = onRankClick),
                     shape = RoundedCornerShape(99.dp),
-                    color = StradaleColors.DeepEmerald
+                    color = Color.White.copy(alpha = 0.11f),
+                    border = BorderStroke(1.dp, StradaleColors.LimeNeon.copy(alpha = 0.45f))
                 ) {
-                    Text(
-                        text = "Nv ${StradaleEngine.calculatePlayerLevel(gameState.totalSales)} · #$rank",
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        color = StradaleColors.LimeNeon,
-                        style = MaterialTheme.typography.labelSmall
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.EmojiEvents,
+                            contentDescription = null,
+                            tint = StradaleColors.LimeNeon,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "Nv $level · #$rank",
+                            color = StradaleColors.LimeNeon,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
+            // Frosted Glass Stat Cards
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                HudStatPill(
+                GlassHudStat(
                     modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.AccountBalanceWallet,
+                    iconTint = StradaleColors.MintAccent,
                     label = "CAIXA",
                     value = CurrencyFormatter.formatCompactBrl(gameState.cash),
-                    valueColor = StradaleColors.AcceptGreen,
-                    emoji = "💵"
+                    valueColor = StradaleColors.MintAccent
                 )
-                HudStatPill(
+                GlassHudStat(
                     modifier = Modifier.weight(1f),
+                    icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                    iconTint = Color(0xFF93C5FD),
                     label = "PATRIMÔNIO",
                     value = CurrencyFormatter.formatCompactBrl(patrimonio),
-                    valueColor = StradaleColors.TextPrimary,
-                    emoji = "📈"
+                    valueColor = Color.White
                 )
-                HudStatPill(
+                GlassHudStat(
                     modifier = Modifier.weight(0.85f),
+                    icon = Icons.Rounded.Settings,
+                    iconTint = StradaleColors.LimeNeon,
                     label = "PISTÕES",
                     value = CurrencyFormatter.formatNumber(gameState.pistons),
-                    valueColor = Color(0xFFB45309),
-                    emoji = "⚙️"
+                    valueColor = StradaleColors.LimeNeon
                 )
             }
         }
@@ -289,34 +318,138 @@ private fun StradaleTopHud(gameState: GameState) {
 }
 
 @Composable
-private fun HudStatPill(
+private fun StradaleEmblem(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.12f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(22.dp)) {
+            val r = size.minDimension / 2f
+            val center = Offset(size.width / 2f, size.height / 2f)
+            drawCircle(
+                color = StradaleColors.LimeNeon,
+                radius = r - 2f,
+                center = center,
+                style = Stroke(width = 3.2f)
+            )
+            drawLine(
+                color = StradaleColors.MintAccent,
+                start = Offset(center.x - r + 4f, center.y),
+                end = Offset(center.x + r - 4f, center.y),
+                strokeWidth = 2.8f
+            )
+            drawLine(
+                color = StradaleColors.MintAccent,
+                start = center,
+                end = Offset(center.x, center.y + r - 3f),
+                strokeWidth = 2.8f
+            )
+            drawCircle(color = Color.White, radius = 3.2f, center = center)
+        }
+    }
+}
+
+@Composable
+private fun GlassHudStat(
     modifier: Modifier = Modifier,
+    icon: ImageVector,
+    iconTint: Color,
     label: String,
     value: String,
-    valueColor: Color,
-    emoji: String
+    valueColor: Color
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFFF6F8F7),
-        border = androidx.compose.foundation.BorderStroke(1.dp, StradaleColors.Divider)
+        shape = RoundedCornerShape(13.dp),
+        color = Color.White.copy(alpha = 0.09f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.13f))
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
-            Text(
-                text = "$emoji $label",
-                style = MaterialTheme.typography.labelSmall,
-                color = StradaleColors.TextSecondary,
-                maxLines = 1
-            )
-            Spacer(modifier = Modifier.height(1.dp))
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(12.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = label,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.5.sp,
+                    color = Color.White.copy(alpha = 0.72f),
+                    maxLines = 1
+                )
+            }
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = value,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 13.sp,
+                fontSize = 13.5.sp,
                 color = valueColor,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+@Composable
+private fun StradaleBottomNavBar(
+    selectedTab: AppTab,
+    onSelectTab: (AppTab) -> Unit
+) {
+    val tabs = listOf(
+        AppTab.VENDAS to Icons.Rounded.LocalOffer,
+        AppTab.MERCADO to Icons.Rounded.DirectionsCar,
+        AppTab.LOJA to Icons.Rounded.Storefront,
+        AppTab.RANKING to Icons.Rounded.EmojiEvents
+    )
+
+    Surface(
+        color = Color.White,
+        shadowElevation = 12.dp,
+        border = BorderStroke(0.5.dp, StradaleColors.Divider)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { (tab, icon) ->
+                val selected = selectedTab == tab
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) StradaleColors.DeepEmerald else Color.Transparent)
+                        .clickable { onSelectTab(tab) }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = tab.label,
+                            tint = if (selected) StradaleColors.LimeNeon else StradaleColors.TextSecondary,
+                            modifier = Modifier.size(21.dp)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = tab.label,
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                            color = if (selected) Color.White else StradaleColors.TextSecondary
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -333,7 +466,11 @@ private fun FeedbackToast(
             .clickable(onClick = onDismiss),
         shape = RoundedCornerShape(14.dp),
         color = if (banner.isPositive) StradaleColors.DeepEmerald else StradaleColors.RejectRed,
-        shadowElevation = 6.dp
+        border = BorderStroke(
+            1.dp,
+            if (banner.isPositive) StradaleColors.MintAccent.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.3f)
+        ),
+        shadowElevation = 8.dp
     ) {
         Text(
             text = banner.message,

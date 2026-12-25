@@ -2,6 +2,7 @@ package com.stradale.game.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,21 +19,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sell
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sell
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,10 +40,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults.SecondaryIndicator
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +62,7 @@ import com.stradale.game.model.CarRarity
 import com.stradale.game.model.GameState
 import com.stradale.game.model.OwnedCar
 import com.stradale.game.ui.components.CarIllustration
+import com.stradale.game.ui.components.StradaleSegmentedTabs
 import com.stradale.game.ui.theme.StradaleColors
 import com.stradale.game.util.CurrencyFormatter
 
@@ -91,50 +89,43 @@ fun MercadoScreen(
     )
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(
-            selectedTabIndex = selectedSubTab,
-            containerColor = Color.White,
-            contentColor = StradaleColors.RacingGreen,
-            indicator = { tabPositions ->
-                SecondaryIndicator(
-                    modifier = Modifier.tabIndicatorOffset(tabPositions[selectedSubTab]),
-                    color = StradaleColors.RacingGreen
-                )
-            }
-        ) {
-            subTabs.forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedSubTab == index,
-                    onClick = { selectedSubTab = index },
-                    text = {
-                        Text(
-                            text = title,
-                            fontWeight = if (selectedSubTab == index) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                )
-            }
-        }
+        StradaleSegmentedTabs(
+            tabs = subTabs,
+            selectedIndex = selectedSubTab,
+            onSelect = { selectedSubTab = it }
+        )
 
         when (selectedSubTab) {
             0 -> {
-                // Catalog
                 Column(modifier = Modifier.fillMaxSize()) {
+                    // Single-line compact search bar
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = onSearchQueryChange,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        placeholder = { Text("Buscar modelo, marca (ex: Purosangue, BMW)...") },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                            .padding(horizontal = 16.dp),
+                        placeholder = {
+                            Text(
+                                text = "Buscar carro ou marca...",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontSize = 14.sp,
+                                color = StradaleColors.TextSecondary
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = StradaleColors.TextSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { onSearchQueryChange("") }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Limpar")
+                                    Icon(Icons.Rounded.Close, contentDescription = "Limpar", modifier = Modifier.size(18.dp))
                                 }
                             }
                         },
@@ -148,6 +139,9 @@ fun MercadoScreen(
                         )
                     )
 
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Custom Rarity Pill Filters
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -155,27 +149,25 @@ fun MercadoScreen(
                             .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
+                        RarityFilterPill(
+                            label = "Todos",
+                            dotColor = null,
                             selected = selectedRarity == null,
-                            onClick = { selectedRarity = null },
-                            label = { Text("Todos") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = StradaleColors.RacingGreen,
-                                selectedLabelColor = Color.White
-                            )
+                            selectedBg = StradaleColors.DeepEmerald,
+                            onClick = { selectedRarity = null }
                         )
                         CarRarity.entries.forEach { rarity ->
-                            FilterChip(
+                            RarityFilterPill(
+                                label = rarity.label,
+                                dotColor = Color(rarity.colorHex),
                                 selected = selectedRarity == rarity,
-                                onClick = { selectedRarity = if (selectedRarity == rarity) null else rarity },
-                                label = { Text(rarity.label) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Color(rarity.colorHex),
-                                    selectedLabelColor = Color.White
-                                )
+                                selectedBg = Color(rarity.colorHex),
+                                onClick = { selectedRarity = if (selectedRarity == rarity) null else rarity }
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     val filteredCars = remember(searchQuery, selectedRarity) {
                         CarCatalog.cars.filter { car ->
@@ -190,7 +182,7 @@ fun MercadoScreen(
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(filteredCars, key = { it.id }) { car ->
@@ -215,7 +207,7 @@ fun MercadoScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(stockCars, key = { it.instanceId }) { owned ->
@@ -238,7 +230,7 @@ fun MercadoScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(collectionCars, key = { it.instanceId }) { owned ->
@@ -256,6 +248,61 @@ fun MercadoScreen(
 }
 
 @Composable
+private fun RarityFilterPill(
+    label: String,
+    dotColor: Color?,
+    selected: Boolean,
+    selectedBg: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .clip(RoundedCornerShape(99.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(99.dp),
+        color = if (selected) selectedBg else Color.White,
+        border = BorderStroke(1.dp, if (selected) selectedBg else StradaleColors.Divider)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (dotColor != null && !selected) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) Color.White else StradaleColors.TextPrimary
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpecPill(text: String) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = Color(0xFFF1F5F3)
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = StradaleColors.TextSecondary
+        )
+    }
+}
+
+@Composable
 private fun CatalogCarCard(
     car: CarModel,
     playerLevel: Int,
@@ -268,10 +315,10 @@ private fun CatalogCarCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, StradaleColors.Divider),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        border = BorderStroke(1.dp, Color(0xFFE4EAE7)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
@@ -284,24 +331,24 @@ private fun CatalogCarCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(7.dp),
                             color = Color(car.rarity.badgeBgHex)
                         ) {
                             Text(
                                 text = car.rarity.label.uppercase(),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                 color = Color(car.rarity.colorHex),
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
                         if (car.isCarPass) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(7.dp),
                                 color = StradaleColors.DeepEmerald
                             ) {
                                 Text(
                                     text = "CAR PASS",
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                     color = StradaleColors.LimeNeon,
                                     style = MaterialTheme.typography.labelSmall
                                 )
@@ -311,7 +358,7 @@ private fun CatalogCarCard(
                             Text(
                                 text = "• $ownedCount na loja",
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                                 color = StradaleColors.AcceptGreen
                             )
                         }
@@ -320,20 +367,24 @@ private fun CatalogCarCard(
                     Text(
                         text = car.name,
                         style = MaterialTheme.typography.titleLarge,
-                        color = StradaleColors.TextPrimary
+                        fontWeight = FontWeight.ExtraBold,
+                        color = StradaleColors.TextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = "${car.year} · ${car.bodyType.label} · ${car.horsepower} cv",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = StradaleColors.TextSecondary
-                    )
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        SpecPill("${car.year}")
+                        SpecPill(car.bodyType.label)
+                        SpecPill("${car.horsepower} cv")
+                    }
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 CarIllustration(
                     modelId = car.id,
                     bodyType = car.bodyType,
                     contentDescription = car.name,
-                    modifier = Modifier.size(width = 124.dp, height = 70.dp)
+                    modifier = Modifier.size(width = 128.dp, height = 74.dp)
                 )
             }
 
@@ -345,10 +396,11 @@ private fun CatalogCarCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Preço de mercado", fontSize = 11.sp, color = StradaleColors.TextSecondary)
+                    Text("Preço FIPE", fontSize = 11.sp, color = StradaleColors.TextSecondary)
                     Text(
                         text = CurrencyFormatter.formatCompactBrl(car.basePrice),
                         style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black,
                         color = StradaleColors.RacingGreen
                     )
                 }
@@ -356,21 +408,23 @@ private fun CatalogCarCard(
                 Button(
                     onClick = onBuy,
                     enabled = !locked && canAfford,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(13.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = StradaleColors.RacingGreen,
-                        disabledContainerColor = Color(0xFFE2E8F0),
+                        disabledContainerColor = Color(0xFFE5EAE8),
                         disabledContentColor = StradaleColors.TextSecondary
                     )
                 ) {
                     if (locked) {
-                        Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Requer Nv ${car.minLevel}", fontWeight = FontWeight.Bold)
+                        Text("Requer Nv ${car.minLevel}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     } else {
                         Text(
                             text = if (canAfford) "Comprar" else "Sem caixa",
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
                         )
                     }
                 }
@@ -391,12 +445,13 @@ private fun OwnedCarCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = BorderStroke(
             width = if (ownedCar.inCollection) 1.5.dp else 1.dp,
-            color = if (ownedCar.inCollection) StradaleColors.GoldBadge else StradaleColors.Divider
-        )
+            color = if (ownedCar.inCollection) StradaleColors.GoldBadge else Color(0xFFE4EAE7)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
@@ -406,24 +461,24 @@ private fun OwnedCarCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(7.dp),
                             color = Color(model.rarity.badgeBgHex)
                         ) {
                             Text(
                                 text = model.rarity.label.uppercase(),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                 color = Color(model.rarity.colorHex),
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
                         if (ownedCar.inCollection) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(7.dp),
                                 color = Color(0xFFFEF3C7)
                             ) {
                                 Text(
                                     text = "COLEÇÃO",
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                     color = Color(0xFFB45309),
                                     style = MaterialTheme.typography.labelSmall
                                 )
@@ -431,16 +486,21 @@ private fun OwnedCarCard(
                         }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(model.name, style = MaterialTheme.typography.titleLarge, color = StradaleColors.TextPrimary)
                     Text(
-                        text = "${model.year} · ${model.bodyType.label} · ${model.horsepower} cv",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = StradaleColors.TextSecondary
+                        text = model.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = StradaleColors.TextPrimary
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        SpecPill("${model.year}")
+                        SpecPill("${model.horsepower} cv")
+                    }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Avaliação: ${CurrencyFormatter.formatCompactBrl(ownedCar.currentValuation)}",
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         color = StradaleColors.RacingGreen,
                         fontSize = 14.sp
                     )
@@ -454,11 +514,12 @@ private fun OwnedCarCard(
                         )
                     }
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 CarIllustration(
                     modelId = model.id,
                     bodyType = model.bodyType,
                     contentDescription = model.name,
-                    modifier = Modifier.size(width = 124.dp, height = 70.dp)
+                    modifier = Modifier.size(width = 128.dp, height = 74.dp)
                 )
             }
 
@@ -475,13 +536,13 @@ private fun OwnedCarCard(
                     border = BorderStroke(1.dp, StradaleColors.RacingGreen)
                 ) {
                     Icon(
-                        imageVector = if (ownedCar.inCollection) Icons.Default.DirectionsCar else Icons.Default.WorkspacePremium,
+                        imageVector = if (ownedCar.inCollection) Icons.Rounded.DirectionsCar else Icons.Rounded.WorkspacePremium,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (ownedCar.inCollection) "Voltar ao Estoque" else "Coleção",
+                        text = if (ownedCar.inCollection) "Ir p/ Estoque" else "Coleção",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
@@ -495,7 +556,7 @@ private fun OwnedCarCard(
                     border = BorderStroke(1.dp, StradaleColors.RejectRed.copy(alpha = 0.55f)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = StradaleColors.RejectRed)
                 ) {
-                    Icon(Icons.Default.Sell, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.Sell, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(5.dp))
                     Text("Vender (-20%)", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
@@ -514,9 +575,9 @@ private fun EmptyGarageMessage(title: String, subtitle: String) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                imageVector = Icons.Default.Star,
+                imageVector = Icons.Rounded.Star,
                 contentDescription = null,
-                tint = StradaleColors.TextSecondary.copy(alpha = 0.5f),
+                tint = StradaleColors.TextSecondary.copy(alpha = 0.45f),
                 modifier = Modifier.size(48.dp)
             )
             Spacer(modifier = Modifier.height(12.dp))
