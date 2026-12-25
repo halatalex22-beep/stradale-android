@@ -82,8 +82,10 @@ import com.stradale.game.model.BodyType
 import com.stradale.game.model.CustomerOffer
 import com.stradale.game.model.GameState
 import com.stradale.game.model.OwnedCar
+import com.stradale.game.ui.SaleResultOverlay
 import com.stradale.game.ui.components.CarIllustration
 import com.stradale.game.ui.components.CustomerAvatar
+import com.stradale.game.ui.components.SaleResultDialog
 import com.stradale.game.ui.theme.StradaleColors
 import com.stradale.game.util.CurrencyFormatter
 import kotlinx.coroutines.launch
@@ -96,12 +98,14 @@ fun VendasScreen(
     gameState: GameState,
     currentCustomer: CustomerOffer?,
     negotiatingCustomer: CustomerOffer?,
+    saleResultOverlay: SaleResultOverlay?,
     canUndo: Boolean,
     onAcceptCustomer: () -> Unit,
     onRejectCustomer: () -> Unit,
     onUndoCustomer: () -> Unit,
     onOpenTrophyRoad: () -> Unit,
     onCloseNegotiation: () -> Unit,
+    onDismissSaleResult: () -> Unit,
     onJumpToMarket: (String) -> Unit,
     onSubmitProposal: (CustomerOffer, OwnedCar, Long, Boolean, Boolean) -> Unit
 ) {
@@ -216,6 +220,13 @@ fun VendasScreen(
             onDismiss = onCloseNegotiation,
             onJumpToMarket = onJumpToMarket,
             onSubmitProposal = onSubmitProposal
+        )
+    }
+
+    if (saleResultOverlay != null) {
+        SaleResultDialog(
+            result = saleResultOverlay,
+            onDismiss = onDismissSaleResult
         )
     }
 }

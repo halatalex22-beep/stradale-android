@@ -36,10 +36,47 @@ data class StradaleUiState(
     val currentCustomer: CustomerOffer? = null,
     val dismissedHistory: List<CustomerOffer> = emptyList(),
     val negotiatingCustomer: CustomerOffer? = null,
+    val saleResultOverlay: SaleResultOverlay? = null,
     val marketSearchQuery: String = "",
     val showTrophyRoadSheet: Boolean = false,
     val feedbackBanner: FeedbackBanner? = null
 )
+
+sealed class SaleResultOverlay {
+    data class Sold(
+        val carModelId: String,
+        val carName: String,
+        val customerName: String,
+        val customerAvatarColorHex: Long,
+        val purchasePrice: Long,
+        val salePrice: Long,
+        val profit: Long,
+        val trophiesEarned: Int,
+        val usedIpva: Boolean,
+        val usedSuperLucro: Boolean,
+        val unlockedChallenge50: Boolean,
+        val newTotalSales: Int,
+        val newCash: Long,
+        val newPatrimonio: Long
+    ) : SaleResultOverlay()
+
+    data class Rejected(
+        val carModelId: String,
+        val carName: String,
+        val customerName: String,
+        val customerAvatarColorHex: Long,
+        val askingPrice: Long,
+        val reason: String
+    ) : SaleResultOverlay()
+
+    data class Defaulted(
+        val carModelId: String,
+        val carName: String,
+        val customerName: String,
+        val customerAvatarColorHex: Long,
+        val penalty: Long
+    ) : SaleResultOverlay()
+}
 
 data class FeedbackBanner(
     val message: String,
@@ -156,6 +193,10 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(marketSearchQuery = query) }
     }
 
+    fun dismissSaleResult() {
+        _uiState.update { it.copy(saleResultOverlay = null) }
+    }
+
     fun submitProposal(
         offer: CustomerOffer,
         car: OwnedCar,
@@ -164,6 +205,10 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         useSuperLucro: Boolean
     ) {
         val currentGame = _uiState.value.gameState
+        val applyIpva = useIpva && currentGame.ipvaCount > 0
+        val applySuperLucro = useSuperLucro && currentGame.superLucroCount > 0
+        val carName = CarCatalog.findById(car.modelId)?.name ?: offer.requestedModelName
+
         val outcome = StradaleEngine.evaluateProposal(
             state = currentGame,
             offer = offer,
@@ -180,17 +225,25 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
                 _uiState.update {
                     it.copy(
                         negotiatingCustomer = null,
-                        currentCustomer = nextCustomer
+                        currentCustomer = nextCustomer,
+                        saleResultOverlay = SaleResultOverlay.Sold(
+                            carModelId = car.modelId,
+                            carName = carName,
+                            customerName = offer.name,
+                            customerAvatarColorHex = offer.avatarColorHex,
+                            purchasePrice = car.purchasePrice,
+                            salePrice = outcome.salePrice,
+                            profit = outcome.profit,
+                            trophiesEarned = outcome.trophiesEarned,
+                            usedIpva = applyIpva,
+                            usedSuperLucro = applySuperLucro,
+                            unlockedChallenge50 = outcome.unlockedChallenge50,
+                            newTotalSales = outcome.updatedState.totalSales,
+                            newCash = outcome.updatedState.cash,
+                            newPatrimonio = StradaleEngine.calculatePatrimonio(outcome.updatedState)
+                        )
                     )
                 }
-                val bonusNote = if (outcome.unlockedChallenge50) {
-                    " 🏆 Desafio 50 vendas concluído (+10.000 Pistões)!"
-                } else ""
-                val profitText = CurrencyFormatter.formatCompactBrl(outcome.profit)
-                showFeedback(
-                    "Vendido! Você lucrou $profitText (+${outcome.trophiesEarned} 🏆)$bonusNote",
-                    true
-                )
             }
             is ProposalOutcome.Rejected -> {
                 val nextCustomer = StradaleEngine.generateCustomer(outcome.updatedState)
@@ -198,10 +251,17 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
                 _uiState.update {
                     it.copy(
                         negotiatingCustomer = null,
-                        currentCustomer = nextCustomer
+                        currentCustomer = nextCustomer,
+                        saleResultOverlay = SaleResultOverlay.Rejected(
+                            carModelId = car.modelId,
+                            carName = carName,
+                            customerName = offer.name,
+                            customerAvatarColorHex = offer.avatarColorHex,
+                            askingPrice = askingPrice,
+                            reason = outcome.reason
+                        )
                     )
                 }
-                showFeedback(outcome.reason, false)
             }
             is ProposalOutcome.Defaulted -> {
                 val nextCustomer = StradaleEngine.generateCustomer(outcome.updatedState)
@@ -209,13 +269,16 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
                 _uiState.update {
                     it.copy(
                         negotiatingCustomer = null,
-                        currentCustomer = nextCustomer
+                        currentCustomer = nextCustomer,
+                        saleResultOverlay = SaleResultOverlay.Defaulted(
+                            carModelId = car.modelId,
+                            carName = carName,
+                            customerName = offer.name,
+                            customerAvatarColorHex = offer.avatarColorHex,
+                            penalty = outcome.penalty
+                        )
                     )
                 }
-                showFeedback(
-                    "Calote! ${offer.name} cancelou o pagamento e gerou prejuízo de ${CurrencyFormatter.formatCompactBrl(outcome.penalty)}.",
-                    false
-                )
             }
         }
     }

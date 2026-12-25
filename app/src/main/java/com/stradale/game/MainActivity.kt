@@ -143,6 +143,7 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                     gameState = uiState.gameState,
                     currentCustomer = uiState.currentCustomer,
                     negotiatingCustomer = uiState.negotiatingCustomer,
+                    saleResultOverlay = uiState.saleResultOverlay,
                     canUndo = uiState.dismissedHistory.isNotEmpty(),
                     onAcceptCustomer = viewModel::acceptCurrentCustomer,
                     onRejectCustomer = viewModel::rejectCurrentCustomer,
@@ -152,6 +153,7 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                         viewModel.selectTab(AppTab.RANKING)
                     },
                     onCloseNegotiation = viewModel::closeNegotiation,
+                    onDismissSaleResult = viewModel::dismissSaleResult,
                     onJumpToMarket = viewModel::jumpToMarketForModel,
                     onSubmitProposal = viewModel::submitProposal
                 )
