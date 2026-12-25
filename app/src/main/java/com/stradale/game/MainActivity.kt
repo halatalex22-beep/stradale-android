@@ -298,34 +298,55 @@ private fun StradaleTopHud(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Frosted Glass Stat Cards with Stradale's authentic left-aligned custom icons
-            Row(
+            // Unified compact horizontal HUD bar with subtle vertical dividers
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                shape = RoundedCornerShape(16.dp),
+                color = Color.White.copy(alpha = 0.08f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
             ) {
-                GlassHudStat(
-                    modifier = Modifier.weight(1f),
-                    iconRes = R.drawable.ic_stradale_cash,
-                    label = "CAIXA",
-                    value = CurrencyFormatter.formatCompactBrl(gameState.cash),
-                    valueColor = StradaleColors.MintAccent
-                )
-                GlassHudStat(
-                    modifier = Modifier.weight(1.06f),
-                    iconRes = R.drawable.ic_stradale_patrimonio,
-                    label = "PATRIMÔNIO",
-                    value = CurrencyFormatter.formatCompactBrl(patrimonio),
-                    valueColor = Color.White
-                )
-                GlassHudStat(
-                    modifier = Modifier.weight(0.88f),
-                    iconRes = R.drawable.ic_stradale_piston,
-                    label = "PISTÕES",
-                    value = CurrencyFormatter.formatNumber(gameState.pistons),
-                    valueColor = StradaleColors.LimeNeon
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    UnifiedHudItem(
+                        modifier = Modifier.weight(1f),
+                        iconRes = R.drawable.ic_stradale_cash,
+                        label = "CAIXA",
+                        value = CurrencyFormatter.formatCompactBrl(gameState.cash),
+                        valueColor = StradaleColors.MintAccent
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(26.dp)
+                            .background(Color.White.copy(alpha = 0.14f))
+                    )
+                    UnifiedHudItem(
+                        modifier = Modifier.weight(1.08f),
+                        iconRes = R.drawable.ic_stradale_patrimonio,
+                        label = "PATRIMÔNIO",
+                        value = CurrencyFormatter.formatCompactBrl(patrimonio),
+                        valueColor = Color.White
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(26.dp)
+                            .background(Color.White.copy(alpha = 0.14f))
+                    )
+                    UnifiedHudItem(
+                        modifier = Modifier.weight(0.86f),
+                        iconRes = R.drawable.ic_stradale_piston,
+                        label = "PISTÕES",
+                        value = CurrencyFormatter.formatNumber(gameState.pistons),
+                        valueColor = StradaleColors.LimeNeon
+                    )
+                }
             }
         }
     }
@@ -366,48 +387,41 @@ private fun StradaleEmblem(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun GlassHudStat(
+private fun UnifiedHudItem(
     modifier: Modifier = Modifier,
     @DrawableRes iconRes: Int,
     label: String,
     value: String,
     valueColor: Color
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(13.dp),
-        color = Color.White.copy(alpha = 0.09f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+    Row(
+        modifier = modifier.padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(
-                painter = painterResource(id = iconRes),
-                contentDescription = label,
-                modifier = Modifier.size(22.dp)
+        Image(
+            painter = painterResource(id = iconRes),
+            contentDescription = label,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Column {
+            Text(
+                text = label,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp,
+                color = Color.White.copy(alpha = 0.65f),
+                maxLines = 1
             )
-            Spacer(modifier = Modifier.width(6.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = label,
-                    fontSize = 8.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.4.sp,
-                    color = Color.White.copy(alpha = 0.72f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = value,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 12.5.sp,
-                    color = valueColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = value,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 12.5.sp,
+                color = valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
