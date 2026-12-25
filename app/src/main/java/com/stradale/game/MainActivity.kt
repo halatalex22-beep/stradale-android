@@ -30,7 +30,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -394,26 +400,28 @@ private fun StradaleBottomNavBar(
     onSelectTab: (AppTab) -> Unit
 ) {
     val tabs = listOf(
-        AppTab.VENDAS to R.drawable.ic_stradale_cash,
-        AppTab.MERCADO to R.drawable.ic_stradale_car,
-        AppTab.LOJA to R.drawable.ic_stradale_store,
-        AppTab.RANKING to R.drawable.ic_stradale_trophy
+        AppTab.VENDAS to Icons.Rounded.LocalOffer,
+        AppTab.MERCADO to Icons.Rounded.DirectionsCar,
+        AppTab.LOJA to Icons.Rounded.Storefront,
+        AppTab.RANKING to Icons.Rounded.EmojiEvents
     )
 
+    val topCurve = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     Surface(
+        shape = topCurve,
         color = Color.White,
-        shadowElevation = 12.dp,
-        border = BorderStroke(0.5.dp, StradaleColors.Divider)
+        shadowElevation = 14.dp,
+        border = BorderStroke(1.dp, StradaleColors.Divider)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            tabs.forEach { (tab, iconRes) ->
+            tabs.forEach { (tab, icon) ->
                 val selected = selectedTab == tab
                 Box(
                     modifier = Modifier
@@ -425,12 +433,11 @@ private fun StradaleBottomNavBar(
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Image(
-                            painter = painterResource(id = iconRes),
+                        Icon(
+                            imageVector = icon,
                             contentDescription = tab.label,
-                            modifier = Modifier
-                                .size(22.dp)
-                                .alpha(if (selected) 1f else 0.72f)
+                            tint = if (selected) StradaleColors.LimeNeon else StradaleColors.TextSecondary,
+                            modifier = Modifier.size(21.dp)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
