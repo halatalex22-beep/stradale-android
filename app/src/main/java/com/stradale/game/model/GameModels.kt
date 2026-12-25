@@ -130,8 +130,19 @@ data class GameState(
     val recentSales: List<SaleRecord> = emptyList(),
     val hasSeenOnboarding: Boolean = false,
     val hapticsEnabled: Boolean = true,
-    val redeemedCodes: List<String> = emptyList()
+    val redeemedCodes: List<String> = emptyList(),
+    val playerGender: PlayerGender = PlayerGender.MALE,
+    val playerName: String = "Você",
+    val googleEmail: String? = null,
+    val customPhotoPath: String? = null,
+    val googleBonusClaimed: Boolean = false
 )
+
+@Serializable
+enum class PlayerGender(val label: String) {
+    MALE("Homem"),
+    FEMALE("Mulher")
+}
 
 enum class BoostType(val title: String, val description: String, val pistonsCost: Int, val quantity: Int) {
     IPVA_PACK("Pacote 5× IPVA Pago", "+15% de chance de fechar cada negociação", 250, 5),

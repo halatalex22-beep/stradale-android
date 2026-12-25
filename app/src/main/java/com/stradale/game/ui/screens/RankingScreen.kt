@@ -178,12 +178,22 @@ fun RankingScreen(
                             }
                             Spacer(modifier = Modifier.width(10.dp))
 
-                            // 3D Owner Avatar
-                            CustomerAvatar(
-                                customerName = entry.ownerName,
-                                accentColorHex = if (entry.isPlayer) 0xFF4ADE80 else 0xFF053B2E,
-                                size = 38.dp
-                            )
+                            // 3D Owner Avatar (or player's own photo/avatar)
+                            if (entry.isPlayer) {
+                                com.stradale.game.ui.components.PlayerAvatar(
+                                    gender = gameState.playerGender,
+                                    customPhotoPath = gameState.customPhotoPath,
+                                    isVerified = !gameState.googleEmail.isNullOrBlank(),
+                                    size = 38.dp,
+                                    borderColor = StradaleColors.LimeNeon
+                                )
+                            } else {
+                                CustomerAvatar(
+                                    customerName = entry.ownerName,
+                                    accentColorHex = 0xFF053B2E,
+                                    size = 38.dp
+                                )
+                            }
                             Spacer(modifier = Modifier.width(10.dp))
 
                             Column(modifier = Modifier.weight(1f)) {

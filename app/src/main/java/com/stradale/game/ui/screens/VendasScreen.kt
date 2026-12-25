@@ -85,6 +85,7 @@ import com.stradale.game.model.OwnedCar
 import com.stradale.game.ui.SaleResultOverlay
 import com.stradale.game.ui.components.CarIllustration
 import com.stradale.game.ui.components.CustomerAvatar
+import com.stradale.game.ui.components.GreenVerifiedBadge
 import com.stradale.game.ui.components.SaleResultDialog
 import com.stradale.game.ui.theme.StradaleColors
 import com.stradale.game.util.CurrencyFormatter
@@ -437,13 +438,20 @@ private fun SwipeableCustomerCard(
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = customer.name,
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = StradaleColors.TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = customer.name,
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = StradaleColors.TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    if (customer.defaultRiskPercent == 0) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        GreenVerifiedBadge(size = 20.dp)
+                                    }
+                                }
                             }
                         }
 
@@ -620,7 +628,8 @@ private fun SwipeableCustomerCard(
                             icon = Icons.Default.Shield,
                             title = customer.trustTitle,
                             subtitle = "${customer.defaultRiskPercent}% calote",
-                            tint = if (customer.defaultRiskPercent == 0) StradaleColors.AcceptGreen else Color(0xFFD97706)
+                            tint = if (customer.defaultRiskPercent == 0) StradaleColors.AcceptGreen else Color(0xFFD97706),
+                            useGreenVerifiedBadge = customer.defaultRiskPercent == 0
                         )
                         IndicatorTile(
                             modifier = Modifier
@@ -700,7 +709,8 @@ private fun IndicatorTile(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     subtitle: String,
-    tint: Color
+    tint: Color,
+    useGreenVerifiedBadge: Boolean = false
 ) {
     Surface(
         modifier = modifier,
@@ -713,12 +723,16 @@ private fun IndicatorTile(
             verticalArrangement = Arrangement.Center
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(13.dp)
-                )
+                if (useGreenVerifiedBadge) {
+                    GreenVerifiedBadge(size = 15.dp)
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = title,

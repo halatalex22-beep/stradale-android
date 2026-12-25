@@ -109,10 +109,14 @@ fun ConfigScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Perfil da Loja
+        // 1. Perfil da Loja (toque para editar perfil, foto, gênero ou Google)
         item {
+            val isVerified = !gameState.googleEmail.isNullOrBlank()
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable(onClick = onReplayOnboarding),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = StradaleColors.DeepEmerald),
                 elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
@@ -123,35 +127,35 @@ fun ConfigScreen(
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(50.dp)
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(Color.White.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Storefront,
-                            contentDescription = null,
-                            tint = StradaleColors.LimeNeon,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
+                    com.stradale.game.ui.components.PlayerAvatar(
+                        gender = gameState.playerGender,
+                        customPhotoPath = gameState.customPhotoPath,
+                        isVerified = isVerified,
+                        size = 54.dp,
+                        borderColor = StradaleColors.LimeNeon
+                    )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "PERFIL DA CONCESSIONÁRIA",
+                            text = if (isVerified) "CONTA VERIFICADA" else "PERFIL DA CONCESSIONÁRIA",
                             style = MaterialTheme.typography.labelSmall,
                             color = StradaleColors.LimeNeon
                         )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = gameState.playerStoreName,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (isVerified) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                com.stradale.game.ui.components.GreenVerifiedBadge(size = 18.dp)
+                            }
+                        }
                         Text(
-                            text = gameState.playerStoreName,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
-                        )
-                        Text(
-                            text = "Nível $level · Ranking #$rank · ${gameState.totalSales} vendas",
+                            text = "${gameState.playerGender.label} · Nível $level · Ranking #$rank",
                             fontSize = 12.sp,
                             color = Color.White.copy(alpha = 0.72f)
                         )
@@ -160,8 +164,8 @@ fun ConfigScreen(
                         shape = CircleShape,
                         color = Color.White.copy(alpha = 0.12f)
                     ) {
-                        IconButton(onClick = { showRenameDialog = true }, modifier = Modifier.size(38.dp)) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "Editar nome", tint = Color.White, modifier = Modifier.size(18.dp))
+                        IconButton(onClick = onReplayOnboarding, modifier = Modifier.size(38.dp)) {
+                            Icon(Icons.Rounded.Edit, contentDescription = "Editar perfil", tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
                 }

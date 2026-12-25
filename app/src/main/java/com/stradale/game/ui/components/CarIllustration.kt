@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
@@ -140,4 +141,83 @@ fun CustomerAvatar(
             modifier = Modifier.fillMaxSize()
         )
     }
+}
+
+/**
+ * Displays the player's profile avatar: either their custom photo saved from the gallery
+ * or the 3D stylized Male/Female portrait, with an optional Instagram-style green verified badge.
+ */
+@Composable
+fun PlayerAvatar(
+    gender: com.stradale.game.model.PlayerGender,
+    customPhotoPath: String?,
+    isVerified: Boolean = false,
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+    borderColor: Color = Color(0xFFD9F94E)
+) {
+    val bitmap = androidx.compose.runtime.remember(customPhotoPath) {
+        if (!customPhotoPath.isNullOrBlank()) {
+            runCatching {
+                val file = java.io.File(customPhotoPath)
+                if (file.exists()) {
+                    android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+                } else null
+            }.getOrNull()
+        } else null
+    }
+
+    val shape = androidx.compose.foundation.shape.CircleShape
+    Box(modifier = modifier.size(size)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(shape)
+                .background(Color.White.copy(alpha = 0.14f))
+                .border(BorderStroke(2.dp, borderColor), shape)
+        ) {
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = "Sua foto",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                val resId = if (gender == com.stradale.game.model.PlayerGender.FEMALE) {
+                    R.drawable.avatar_female
+                } else {
+                    R.drawable.avatar_male
+                }
+                Image(
+                    painter = painterResource(id = resId),
+                    contentDescription = gender.label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+
+        if (isVerified) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_verified_green),
+                contentDescription = "Verificado",
+                modifier = Modifier
+                    .size(size * 0.38f)
+                    .align(androidx.compose.ui.Alignment.BottomEnd)
+            )
+        }
+    }
+}
+
+@Composable
+fun GreenVerifiedBadge(
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp
+) {
+    Image(
+        painter = painterResource(id = R.drawable.ic_verified_green),
+        contentDescription = "Verificado",
+        modifier = modifier.size(size)
+    )
 }

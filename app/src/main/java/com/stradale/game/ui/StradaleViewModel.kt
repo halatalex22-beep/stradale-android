@@ -364,6 +364,77 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         showFeedback("Nome da loja atualizado para $trimmed.", true)
     }
 
+    fun selectPlayerGender(gender: com.stradale.game.model.PlayerGender) {
+        val updated = _uiState.value.gameState.copy(playerGender = gender)
+        persistAndUpdate(updated)
+    }
+
+    fun saveCustomPhoto(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val appCtx = getApplication<Application>().applicationContext
+            val savedPath = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val input = appCtx.contentResolver.openInputStream(uri) ?: return@runCatching null
+                    val original = input.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return@runCatching null
+                    val size = minOf(original.width, original.height)
+                    val x = (original.width - size) / 2
+                    val y = (original.height - size) / 2
+                    val square = android.graphics.Bitmap.createBitmap(original, x, y, size, size)
+                    val scaled = android.graphics.Bitmap.createScaledBitmap(square, 256, 256, true)
+                    val outFile = java.io.File(appCtx.filesDir, "profile_avatar_${System.currentTimeMillis()}.jpg")
+                    java.io.FileOutputStream(outFile).use { fos ->
+                        scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, fos)
+                    }
+                    outFile.absolutePath
+                }.getOrNull()
+            }
+            if (savedPath != null) {
+                val updated = _uiState.value.gameState.copy(customPhotoPath = savedPath)
+                persistAndUpdate(updated)
+                showFeedback("Sua foto de perfil foi atualizada!", true)
+            } else {
+                showFeedback("Não foi possível carregar essa imagem.", false)
+            }
+        }
+    }
+
+    fun clearCustomPhoto() {
+        val updated = _uiState.value.gameState.copy(customPhotoPath = null)
+        persistAndUpdate(updated)
+    }
+
+    fun connectGoogleAccount(name: String, email: String) {
+        val current = _uiState.value.gameState
+        val bonus = if (!current.googleBonusClaimed) 100_000L else 0L
+        val updated = current.copy(
+            playerName = name.trim().take(24).ifBlank { "Você" },
+            googleEmail = email.trim(),
+            cash = current.cash + bonus,
+            googleBonusClaimed = true
+        )
+        val newPatrimonio = StradaleEngine.calculatePatrimonio(updated)
+        val withHist = updated.copy(
+            patrimonioHistory = (updated.patrimonioHistory + newPatrimonio).takeLast(24)
+        )
+        persistAndUpdate(withHist)
+        val msg = if (bonus > 0L) {
+            "Conta Google conectada! Selo Verificado ativado + R$ 100 mil de bônus!"
+        } else {
+            "Conta Google atualizada com selo Verificado!"
+        }
+        showFeedback(msg, true)
+    }
+
+    fun completeStartSetup(storeName: String) {
+        val trimmed = storeName.trim().take(28)
+        val current = _uiState.value.gameState
+        val updated = current.copy(
+            playerStoreName = if (trimmed.isNotEmpty()) trimmed else current.playerStoreName,
+            hasSeenOnboarding = true
+        )
+        persistAndUpdate(updated)
+    }
+
     fun toggleHaptics(enabled: Boolean) {
         val updated = _uiState.value.gameState.copy(hapticsEnabled = enabled)
         persistAndUpdate(updated)

@@ -65,11 +65,13 @@ import com.stradale.game.model.GameState
 import com.stradale.game.ui.AppTab
 import com.stradale.game.ui.FeedbackBanner
 import com.stradale.game.ui.StradaleViewModel
+import com.stradale.game.ui.components.GreenVerifiedBadge
+import com.stradale.game.ui.components.PlayerAvatar
 import com.stradale.game.ui.screens.ConfigScreen
 import com.stradale.game.ui.screens.LojaScreen
 import com.stradale.game.ui.screens.MercadoScreen
-import com.stradale.game.ui.screens.OnboardingDialog
 import com.stradale.game.ui.screens.RankingScreen
+import com.stradale.game.ui.screens.StartScreen
 import com.stradale.game.ui.screens.VendasScreen
 import com.stradale.game.ui.theme.StradaleColors
 import com.stradale.game.ui.theme.StradaleTheme
@@ -114,11 +116,24 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
         return
     }
 
+    if (!uiState.gameState.hasSeenOnboarding) {
+        StartScreen(
+            gameState = uiState.gameState,
+            onSelectGender = viewModel::selectPlayerGender,
+            onPickPhoto = viewModel::saveCustomPhoto,
+            onClearPhoto = viewModel::clearCustomPhoto,
+            onConnectGoogle = viewModel::connectGoogleAccount,
+            onCompleteStart = viewModel::completeStartSetup
+        )
+        return
+    }
+
     Scaffold(
         containerColor = StradaleColors.Background,
         topBar = {
             StradaleTopHud(
                 gameState = uiState.gameState,
+                onProfileClick = viewModel::replayOnboarding,
                 onRankClick = {
                     viewModel.openTrophyRoad(false)
                     viewModel.selectTab(AppTab.RANKING)
@@ -220,20 +235,18 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
             }
         }
     }
-
-    if (!uiState.gameState.hasSeenOnboarding) {
-        OnboardingDialog(onStart = viewModel::dismissOnboarding)
-    }
 }
 
 @Composable
 private fun StradaleTopHud(
     gameState: GameState,
+    onProfileClick: () -> Unit,
     onRankClick: () -> Unit
 ) {
     val patrimonio = StradaleEngine.calculatePatrimonio(gameState)
     val level = StradaleEngine.calculatePlayerLevel(gameState.totalSales)
     val rank = StradaleEngine.playerRank(gameState)
+    val isVerified = !gameState.googleEmail.isNullOrBlank()
 
     Box(
         modifier = Modifier
@@ -248,27 +261,46 @@ private fun StradaleTopHud(
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Brand + Ranking pill with custom 3D Golden Trophy
+            // Player Photo + Brand/Store Name + Ranking pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StradaleEmblem(modifier = Modifier.size(32.dp))
-                    Spacer(modifier = Modifier.width(9.dp))
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onProfileClick)
+                        .padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PlayerAvatar(
+                        gender = gameState.playerGender,
+                        customPhotoPath = gameState.customPhotoPath,
+                        isVerified = isVerified,
+                        size = 38.dp,
+                        borderColor = StradaleColors.LimeNeon
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column {
-                        Text(
-                            text = "STRADALE",
-                            fontWeight = FontWeight.Black,
-                            fontSize = 17.sp,
-                            letterSpacing = 1.6.sp,
-                            color = Color.White
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "STRADALE",
+                                fontWeight = FontWeight.Black,
+                                fontSize = 16.sp,
+                                letterSpacing = 1.4.sp,
+                                color = Color.White
+                            )
+                            if (isVerified) {
+                                Spacer(modifier = Modifier.width(5.dp))
+                                GreenVerifiedBadge(size = 15.dp)
+                            }
+                        }
                         Text(
                             text = gameState.playerStoreName,
-                            fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.65f),
+                            fontSize = 11.5.sp,
+                            color = Color.White.copy(alpha = 0.72f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
