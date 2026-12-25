@@ -14,8 +14,8 @@ android {
         applicationId = "com.stradale.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "2.4.1"
+        versionCode = 19
+        versionName = "2.4.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
