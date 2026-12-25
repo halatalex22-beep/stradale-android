@@ -57,10 +57,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.stradale.game.data.CarCatalog
 import com.stradale.game.domain.StradaleEngine
 import com.stradale.game.model.BodyType
@@ -88,30 +87,33 @@ fun ChatHubDialog(
         gameState.activeChats.firstOrNull { it.id == selectedChatId }
     }
 
-    Dialog(
-        onDismissRequest = onCloseHub,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    BackHandler {
+        if (activeChat != null) {
+            onSelectChat(null)
+        } else {
+            onCloseHub()
+        }
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = StradaleColors.Background
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = StradaleColors.Background
-        ) {
-            if (activeChat == null) {
-                ChatListView(
-                    chats = gameState.activeChats,
-                    onClose = onCloseHub,
-                    onOpenChat = { onSelectChat(it) },
-                    onDeleteChat = onDeleteChat
-                )
-            } else {
-                ChatConversationView(
-                    chat = activeChat,
-                    gameState = gameState,
-                    onBack = { onSelectChat(null) },
-                    onSendCounterOffer = { price, ipva -> onSendCounterOffer(activeChat.id, price, ipva) },
-                    onAcceptCounter = { onAcceptCustomerCounter(activeChat.id) }
-                )
-            }
+        if (activeChat == null) {
+            ChatListView(
+                chats = gameState.activeChats,
+                onClose = onCloseHub,
+                onOpenChat = { onSelectChat(it) },
+                onDeleteChat = onDeleteChat
+            )
+        } else {
+            ChatConversationView(
+                chat = activeChat,
+                gameState = gameState,
+                onBack = { onSelectChat(null) },
+                onSendCounterOffer = { price, ipva -> onSendCounterOffer(activeChat.id, price, ipva) },
+                onAcceptCounter = { onAcceptCustomerCounter(activeChat.id) }
+            )
         }
     }
 }
@@ -305,9 +307,7 @@ private fun ChatConversationView(
         .coerceIn(chat.customerCounterOffer, maxPrice.toLong())
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .navigationBarsPadding()
+        modifier = Modifier.fillMaxSize()
     ) {
         // Conversation Top Header
         Box(
@@ -384,7 +384,12 @@ private fun ChatConversationView(
             shadowElevation = 10.dp,
             border = BorderStroke(1.dp, StradaleColors.Divider)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
                 if (chat.isClosed) {
                     Text(
                         text = "Esta negociação foi encerrada.",

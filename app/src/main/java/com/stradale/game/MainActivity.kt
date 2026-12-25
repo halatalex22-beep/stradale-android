@@ -151,127 +151,129 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
     val unreadChats = uiState.gameState.activeChats.count { it.hasUnread && !it.isClosed }
     val openChats = uiState.gameState.activeChats.count { !it.isClosed }
 
-    Scaffold(
-        containerColor = StradaleColors.Background,
-        topBar = {
-            StradaleTopHud(
-                gameState = uiState.gameState,
-                onProfileClick = viewModel::replayOnboarding,
-                onRankClick = {
-                    viewModel.openTrophyRoad(false)
-                    viewModel.selectTab(AppTab.RANKING)
-                }
-            )
-        },
-        bottomBar = {
-            StradaleBottomNavBar(
-                selectedTab = uiState.selectedTab,
-                onSelectTab = {
-                    if (it != AppTab.RANKING) viewModel.openTrophyRoad(false)
-                    viewModel.selectTab(it)
-                }
-            )
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            when (uiState.selectedTab) {
-                AppTab.VENDAS -> VendasScreen(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = StradaleColors.Background,
+            topBar = {
+                StradaleTopHud(
                     gameState = uiState.gameState,
-                    currentCustomer = uiState.currentCustomer,
-                    negotiatingCustomer = uiState.negotiatingCustomer,
-                    saleResultOverlay = uiState.saleResultOverlay,
-                    canUndo = uiState.dismissedHistory.isNotEmpty(),
-                    unreadChatCount = unreadChats,
-                    openChatCount = openChats,
-                    onAcceptCustomer = viewModel::acceptCurrentCustomer,
-                    onRejectCustomer = viewModel::rejectCurrentCustomer,
-                    onUndoCustomer = viewModel::undoLastDismissedCustomer,
-                    onOpenTrophyRoad = {
-                        viewModel.openTrophyRoad(true)
+                    onProfileClick = viewModel::replayOnboarding,
+                    onRankClick = {
+                        viewModel.openTrophyRoad(false)
                         viewModel.selectTab(AppTab.RANKING)
-                    },
-                    onOpenChatHub = { viewModel.openChatHub(null) },
-                    onOpenChatById = { viewModel.openChatHub(it) },
-                    onCloseNegotiation = viewModel::closeNegotiation,
-                    onDismissSaleResult = viewModel::dismissSaleResult,
-                    onJumpToMarket = viewModel::jumpToMarketForModel,
-                    onSubmitProposal = viewModel::submitProposal
+                    }
                 )
-
-                AppTab.MERCADO -> MercadoScreen(
-                    gameState = uiState.gameState,
-                    searchQuery = uiState.marketSearchQuery,
-                    onSearchQueryChange = viewModel::updateMarketSearchQuery,
-                    onBuyCar = viewModel::buyCar,
-                    onQuickSellCar = viewModel::quickSellCar,
-                    onToggleCollection = viewModel::toggleCollection
-                )
-
-                AppTab.LOJA -> LojaScreen(
-                    gameState = uiState.gameState,
-                    onHireEmployee = viewModel::hireEmployee,
-                    onBuyBoost = viewModel::buyBoost,
-                    onUpdateStoreName = viewModel::updateStoreName,
-                    onResetProgress = viewModel::resetProgress
-                )
-
-                AppTab.RANKING -> RankingScreen(
-                    gameState = uiState.gameState,
-                    initialSubTab = if (uiState.showTrophyRoadSheet) 1 else 0,
-                    onClaimTrophyStage = viewModel::claimTrophyStage
-                )
-
-                AppTab.CONFIG -> ConfigScreen(
-                    gameState = uiState.gameState,
-                    isCheckingUpdate = uiState.isCheckingUpdate,
-                    updateResult = uiState.updateResult,
-                    isDownloadingUpdate = uiState.isDownloadingUpdate,
-                    downloadProgress = uiState.downloadProgress,
-                    hasDownloadedApk = uiState.downloadedApkPath != null,
-                    onUpdateStoreName = viewModel::updateStoreName,
-                    onToggleHaptics = viewModel::toggleHaptics,
-                    onReplayOnboarding = viewModel::replayOnboarding,
-                    onRedeemCode = viewModel::redeemCode,
-                    onCheckUpdate = viewModel::checkForAppUpdate,
-                    onDownloadAndInstallUpdate = viewModel::downloadAndInstallUpdate,
-                    onInstallDownloadedApk = viewModel::installDownloadedApk,
-                    onGenerateBackupKey = viewModel::generateBackupKey,
-                    onRestoreBackupKey = viewModel::restoreFromBackupKey,
-                    onResetProgress = viewModel::resetProgress
+            },
+            bottomBar = {
+                StradaleBottomNavBar(
+                    selectedTab = uiState.selectedTab,
+                    onSelectTab = {
+                        if (it != AppTab.RANKING) viewModel.openTrophyRoad(false)
+                        viewModel.selectTab(it)
+                    }
                 )
             }
-
-            if (uiState.showChatHub) {
-                ChatHubDialog(
-                    gameState = uiState.gameState,
-                    selectedChatId = uiState.selectedChatId,
-                    onSelectChat = viewModel::selectChat,
-                    onCloseHub = viewModel::closeChatHub,
-                    onSendCounterOffer = viewModel::sendChatCounterOffer,
-                    onAcceptCustomerCounter = viewModel::acceptCustomerChatCounter,
-                    onDeleteChat = viewModel::deleteChat
-                )
-            }
-
-            AnimatedVisibility(
-                visible = uiState.feedbackBanner != null,
-                enter = fadeIn(),
-                exit = fadeOut(),
+        ) { innerPadding ->
+            Box(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .fillMaxSize()
+                    .padding(innerPadding)
             ) {
-                uiState.feedbackBanner?.let { banner ->
-                    FeedbackToast(
-                        banner = banner,
-                        onDismiss = viewModel::dismissFeedback
+                when (uiState.selectedTab) {
+                    AppTab.VENDAS -> VendasScreen(
+                        gameState = uiState.gameState,
+                        currentCustomer = uiState.currentCustomer,
+                        negotiatingCustomer = uiState.negotiatingCustomer,
+                        saleResultOverlay = uiState.saleResultOverlay,
+                        canUndo = uiState.dismissedHistory.isNotEmpty(),
+                        unreadChatCount = unreadChats,
+                        openChatCount = openChats,
+                        onAcceptCustomer = viewModel::acceptCurrentCustomer,
+                        onRejectCustomer = viewModel::rejectCurrentCustomer,
+                        onUndoCustomer = viewModel::undoLastDismissedCustomer,
+                        onOpenTrophyRoad = {
+                            viewModel.openTrophyRoad(true)
+                            viewModel.selectTab(AppTab.RANKING)
+                        },
+                        onOpenChatHub = { viewModel.openChatHub(null) },
+                        onOpenChatById = { viewModel.openChatHub(it) },
+                        onCloseNegotiation = viewModel::closeNegotiation,
+                        onDismissSaleResult = viewModel::dismissSaleResult,
+                        onJumpToMarket = viewModel::jumpToMarketForModel,
+                        onSubmitProposal = viewModel::submitProposal
+                    )
+
+                    AppTab.MERCADO -> MercadoScreen(
+                        gameState = uiState.gameState,
+                        searchQuery = uiState.marketSearchQuery,
+                        onSearchQueryChange = viewModel::updateMarketSearchQuery,
+                        onBuyCar = viewModel::buyCar,
+                        onQuickSellCar = viewModel::quickSellCar,
+                        onToggleCollection = viewModel::toggleCollection
+                    )
+
+                    AppTab.LOJA -> LojaScreen(
+                        gameState = uiState.gameState,
+                        onHireEmployee = viewModel::hireEmployee,
+                        onBuyBoost = viewModel::buyBoost,
+                        onUpdateStoreName = viewModel::updateStoreName,
+                        onResetProgress = viewModel::resetProgress
+                    )
+
+                    AppTab.RANKING -> RankingScreen(
+                        gameState = uiState.gameState,
+                        initialSubTab = if (uiState.showTrophyRoadSheet) 1 else 0,
+                        onClaimTrophyStage = viewModel::claimTrophyStage
+                    )
+
+                    AppTab.CONFIG -> ConfigScreen(
+                        gameState = uiState.gameState,
+                        isCheckingUpdate = uiState.isCheckingUpdate,
+                        updateResult = uiState.updateResult,
+                        isDownloadingUpdate = uiState.isDownloadingUpdate,
+                        downloadProgress = uiState.downloadProgress,
+                        hasDownloadedApk = uiState.downloadedApkPath != null,
+                        onUpdateStoreName = viewModel::updateStoreName,
+                        onToggleHaptics = viewModel::toggleHaptics,
+                        onReplayOnboarding = viewModel::replayOnboarding,
+                        onRedeemCode = viewModel::redeemCode,
+                        onCheckUpdate = viewModel::checkForAppUpdate,
+                        onDownloadAndInstallUpdate = viewModel::downloadAndInstallUpdate,
+                        onInstallDownloadedApk = viewModel::installDownloadedApk,
+                        onGenerateBackupKey = viewModel::generateBackupKey,
+                        onRestoreBackupKey = viewModel::restoreFromBackupKey,
+                        onResetProgress = viewModel::resetProgress
                     )
                 }
+
+                AnimatedVisibility(
+                    visible = uiState.feedbackBanner != null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    uiState.feedbackBanner?.let { banner ->
+                        FeedbackToast(
+                            banner = banner,
+                            onDismiss = viewModel::dismissFeedback
+                        )
+                    }
+                }
             }
+        }
+
+        if (uiState.showChatHub) {
+            ChatHubDialog(
+                gameState = uiState.gameState,
+                selectedChatId = uiState.selectedChatId,
+                onSelectChat = viewModel::selectChat,
+                onCloseHub = viewModel::closeChatHub,
+                onSendCounterOffer = viewModel::sendChatCounterOffer,
+                onAcceptCustomerCounter = viewModel::acceptCustomerChatCounter,
+                onDeleteChat = viewModel::deleteChat
+            )
         }
     }
 }
