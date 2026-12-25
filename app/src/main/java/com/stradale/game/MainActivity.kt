@@ -268,6 +268,7 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
             ChatHubDialog(
                 gameState = uiState.gameState,
                 selectedChatId = uiState.selectedChatId,
+                typingChatId = uiState.typingChatId,
                 onSelectChat = viewModel::selectChat,
                 onCloseHub = viewModel::closeChatHub,
                 onSendCounterOffer = viewModel::sendChatCounterOffer,

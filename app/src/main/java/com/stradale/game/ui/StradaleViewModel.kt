@@ -44,6 +44,7 @@ data class StradaleUiState(
     val saleResultOverlay: SaleResultOverlay? = null,
     val showChatHub: Boolean = false,
     val selectedChatId: String? = null,
+    val typingChatId: String? = null,
     val isSigningInWithGoogle: Boolean = false,
     val marketSearchQuery: String = "",
     val showTrophyRoadSheet: Boolean = false,
@@ -273,7 +274,8 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
                     lastAskingPrice = askingPrice,
                     customerCounterOffer = safeCounter,
                     round = 1,
-                    maxRounds = 3,
+                    maxRounds = 4,
+                    mood = "Interessado",
                     isClosed = false,
                     hasUnread = true,
                     messages = listOf(
@@ -742,126 +744,218 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun sendChatCounterOffer(chatId: String, offerPrice: Long, useIpva: Boolean) {
+    fun sendChatCounterOffer(
+        chatId: String,
+        offerPrice: Long,
+        tactic: com.stradale.game.model.ChatTactic,
+        useIpva: Boolean,
+        useSuperLucro: Boolean
+    ) {
+        if (_uiState.value.typingChatId == chatId) return
         val current = _uiState.value.gameState
         val chat = current.activeChats.firstOrNull { it.id == chatId } ?: return
         val car = current.ownedCars.firstOrNull { it.instanceId == chat.ownedCarId && !it.inCollection } ?: return
+        if (chat.isClosed) return
 
         val applyIpva = useIpva && current.ipvaCount > 0
-        val nextIpva = if (applyIpva) current.ipvaCount - 1 else current.ipvaCount
+        val applySuperLucro = useSuperLucro && current.superLucroCount > 0
         val now = System.currentTimeMillis()
+        val priceFormatted = CurrencyFormatter.formatFullBrl(offerPrice)
+
+        val playerText = when (tactic) {
+            com.stradale.game.model.ChatTactic.PROCEDENCIA ->
+                "Esse carro tem laudo cautelar 100% aprovado e revisão em dia. Por $priceFormatted vale cada centavo!"
+            com.stradale.game.model.ChatTactic.TANQUE_TRANSFERENCIA ->
+                "Fechando hoje por $priceFormatted eu ainda te dou o tanque cheio e a transferência por minha conta!"
+            com.stradale.game.model.ChatTactic.GARANTIA_1_ANO ->
+                "Faço por $priceFormatted e coloco 1 ano de garantia total de motor e câmbio no contrato!"
+            com.stradale.game.model.ChatTactic.URGENCIA ->
+                "Olha, tem outro interessado vindo ver esse carro ainda hoje. Consigo segurar pra você por $priceFormatted se fechar agora!"
+            com.stradale.game.model.ChatTactic.NONE ->
+                "Que tal fecharmos por $priceFormatted?"
+        } + if (applyIpva) " E já entrego com o IPVA Pago!" else ""
+
+        val tacticTag = buildList {
+            if (tactic != com.stradale.game.model.ChatTactic.NONE) add(tactic.shortTitle)
+            if (applyIpva) add("IPVA Pago")
+            if (applySuperLucro) add("Super Lucro 1,5×")
+        }.joinToString(" · ").ifBlank { null }
 
         val playerMsg = com.stradale.game.model.ChatMessage(
             id = java.util.UUID.randomUUID().toString(),
             fromPlayer = true,
-            text = if (applyIpva) {
-                "Consigo fechar por ${CurrencyFormatter.formatFullBrl(offerPrice)} já com o IPVA Pago!"
-            } else {
-                "Que tal fecharmos por ${CurrencyFormatter.formatFullBrl(offerPrice)}?"
-            },
+            text = playerText,
             proposedPrice = offerPrice,
+            tacticLabel = tacticTag,
             timestampMillis = now
         )
 
-        val chance = StradaleEngine.calculateClosingChance(
-            offer = chat.customer.copy(baseOfferPrice = chat.customerCounterOffer),
-            askingPrice = offerPrice,
-            useIpva = applyIpva,
-            employeeBonusPercent = StradaleEngine.employeeClosingBonus(current) + 8
+        // Immediately show player's message and start "digitando..." indicator
+        val chatsWithPlayerMsg = current.activeChats.map { c ->
+            if (c.id == chatId) c.copy(messages = c.messages + playerMsg, hasUnread = false) else c
+        }
+        val stateAfterSend = current.copy(
+            ipvaCount = if (applyIpva) (current.ipvaCount - 1).coerceAtLeast(0) else current.ipvaCount,
+            superLucroCount = if (applySuperLucro) (current.superLucroCount - 1).coerceAtLeast(0) else current.superLucroCount,
+            activeChats = chatsWithPlayerMsg
         )
+        persistAndUpdate(stateAfterSend)
+        _uiState.update { it.copy(typingChatId = chatId) }
 
-        val accepted = offerPrice <= chat.customerCounterOffer || kotlin.random.Random.nextInt(100) < chance
-        if (accepted) {
-            val profit = offerPrice - car.purchasePrice
-            val trophiesEarned = if (chat.customer.isSpecialVip) 3 else 1
-            val newSales = current.totalSales + 1
-            val hitChallenge50 = !current.challenge50Claimed && newSales >= StradaleEngine.CHALLENGE_50_TARGET
-            val extraPistons = if (hitChallenge50) StradaleEngine.CHALLENGE_50_PISTONS_REWARD else 0
-            val record = com.stradale.game.model.SaleRecord(
-                id = java.util.UUID.randomUUID().toString(),
-                carName = chat.carName,
-                customerName = chat.customer.name,
-                salePrice = offerPrice,
-                profit = profit,
-                usedIpva = applyIpva,
-                usedSuperLucro = false,
-                timestampMillis = now
-            )
-            val interim = current.copy(
-                cash = current.cash + offerPrice,
-                pistons = current.pistons + extraPistons,
-                ipvaCount = nextIpva,
-                totalSales = newSales,
-                totalRevenue = current.totalRevenue + offerPrice,
-                totalProfit = current.totalProfit + profit,
-                trophies = current.trophies + trophiesEarned,
-                challenge50Claimed = current.challenge50Claimed || hitChallenge50,
-                ownedCars = current.ownedCars.filterNot { it.instanceId == car.instanceId },
-                activeChats = current.activeChats.filterNot { it.id == chatId },
-                recentSales = (listOf(record) + current.recentSales).take(20)
-            )
-            val newPat = StradaleEngine.calculatePatrimonio(interim)
-            val updated = interim.copy(patrimonioHistory = (interim.patrimonioHistory + newPat).takeLast(24))
-            persistAndUpdate(updated)
-            _uiState.update {
-                it.copy(
-                    showChatHub = false,
-                    selectedChatId = null,
-                    saleResultOverlay = SaleResultOverlay.Sold(
-                        carModelId = car.modelId,
-                        carName = chat.carName,
-                        customerName = chat.customer.name,
-                        customerAvatarColorHex = chat.customer.avatarColorHex,
-                        purchasePrice = car.purchasePrice,
-                        salePrice = offerPrice,
-                        profit = profit,
-                        trophiesEarned = trophiesEarned,
-                        usedIpva = applyIpva,
-                        usedSuperLucro = false,
-                        unlockedChallenge50 = hitChallenge50,
-                        newTotalSales = newSales,
-                        newCash = updated.cash,
-                        newPatrimonio = newPat
-                    )
-                )
+        viewModelScope.launch {
+            delay(750L)
+
+            val latestState = _uiState.value.gameState
+            val latestChat = latestState.activeChats.firstOrNull { it.id == chatId }
+            val latestCar = latestState.ownedCars.firstOrNull { it.instanceId == chat.ownedCarId && !it.inCollection }
+            if (latestChat == null || latestCar == null) {
+                _uiState.update { it.copy(typingChatId = null) }
+                return@launch
             }
-            return
-        }
 
-        // Not accepted yet: either counter back or close chat if maxRounds reached
-        val nextRound = chat.round + 1
-        val isNowClosed = nextRound > chat.maxRounds
-        val bumpedCounter = (((chat.customerCounterOffer + offerPrice) / 2.0) / 500.0).toLong() * 500L
-        val replyMsg = if (isNowClosed) {
-            com.stradale.game.model.ChatMessage(
-                id = java.util.UUID.randomUUID().toString(),
-                fromPlayer = false,
-                text = "Poxa, realmente passa do meu limite. Vou continuar procurando, obrigado!",
-                timestampMillis = now + 500L
+            val baseChance = StradaleEngine.calculateClosingChance(
+                offer = latestChat.customer.copy(baseOfferPrice = latestChat.customerCounterOffer),
+                askingPrice = offerPrice,
+                useIpva = applyIpva,
+                employeeBonusPercent = StradaleEngine.employeeClosingBonus(latestState) + 8
             )
-        } else {
-            com.stradale.game.model.ChatMessage(
-                id = java.util.UUID.randomUUID().toString(),
-                fromPlayer = false,
-                text = "Ainda está um pouco acima pra mim... consigo subir até ${CurrencyFormatter.formatFullBrl(bumpedCounter)}. Fechamos?",
-                proposedPrice = bumpedCounter,
-                timestampMillis = now + 500L
-            )
-        }
+            val totalChance = (baseChance + tactic.bonusChancePercent).coerceIn(5, 98)
+            val accepted = offerPrice <= latestChat.customerCounterOffer || kotlin.random.Random.nextInt(100) < totalChance
 
-        val updatedChats = current.activeChats.map { c ->
-            if (c.id == chatId) {
-                c.copy(
-                    lastAskingPrice = offerPrice,
-                    customerCounterOffer = if (isNowClosed) c.customerCounterOffer else bumpedCounter,
-                    round = nextRound.coerceAtMost(c.maxRounds),
-                    isClosed = isNowClosed,
-                    hasUnread = false,
-                    messages = c.messages + playerMsg + replyMsg
+            if (accepted) {
+                val rawProfit = (offerPrice - latestCar.purchasePrice) - tactic.costBrl
+                val finalProfit = if (applySuperLucro && rawProfit > 0L) (rawProfit * 1.5).toLong() else rawProfit
+                val effectiveSalePrice = latestCar.purchasePrice + finalProfit
+                val trophiesEarned = if (latestChat.customer.isSpecialVip) 3 else 1
+                val newSales = latestState.totalSales + 1
+                val hitChallenge50 = !latestState.challenge50Claimed && newSales >= StradaleEngine.CHALLENGE_50_TARGET
+                val extraPistons = if (hitChallenge50) StradaleEngine.CHALLENGE_50_PISTONS_REWARD else 0
+
+                val record = com.stradale.game.model.SaleRecord(
+                    id = java.util.UUID.randomUUID().toString(),
+                    carName = latestChat.carName,
+                    customerName = latestChat.customer.name,
+                    salePrice = effectiveSalePrice,
+                    profit = finalProfit,
+                    usedIpva = applyIpva,
+                    usedSuperLucro = applySuperLucro,
+                    timestampMillis = System.currentTimeMillis()
                 )
-            } else c
+                val interim = latestState.copy(
+                    cash = latestState.cash + effectiveSalePrice,
+                    pistons = latestState.pistons + extraPistons,
+                    totalSales = newSales,
+                    totalRevenue = latestState.totalRevenue + effectiveSalePrice,
+                    totalProfit = latestState.totalProfit + finalProfit,
+                    trophies = latestState.trophies + trophiesEarned,
+                    challenge50Claimed = latestState.challenge50Claimed || hitChallenge50,
+                    ownedCars = latestState.ownedCars.filterNot { it.instanceId == latestCar.instanceId },
+                    activeChats = latestState.activeChats.filterNot { it.id == chatId },
+                    recentSales = (listOf(record) + latestState.recentSales).take(20)
+                )
+                val newPat = StradaleEngine.calculatePatrimonio(interim)
+                val updated = interim.copy(patrimonioHistory = (interim.patrimonioHistory + newPat).takeLast(24))
+                persistAndUpdate(updated)
+                _uiState.update {
+                    it.copy(
+                        typingChatId = null,
+                        showChatHub = false,
+                        selectedChatId = null,
+                        saleResultOverlay = SaleResultOverlay.Sold(
+                            carModelId = latestCar.modelId,
+                            carName = latestChat.carName,
+                            customerName = latestChat.customer.name,
+                            customerAvatarColorHex = latestChat.customer.avatarColorHex,
+                            purchasePrice = latestCar.purchasePrice,
+                            salePrice = effectiveSalePrice,
+                            profit = finalProfit,
+                            trophiesEarned = trophiesEarned,
+                            usedIpva = applyIpva,
+                            usedSuperLucro = applySuperLucro,
+                            unlockedChallenge50 = hitChallenge50,
+                            newTotalSales = newSales,
+                            newCash = updated.cash,
+                            newPatrimonio = newPat
+                        )
+                    )
+                }
+                return@launch
+            }
+
+            // Rejected round: advance patience, bump customer's counter-offer, and craft contextual reply
+            val roundStep = if (tactic.risksExtraPatience && kotlin.random.Random.nextInt(100) < 45) 2 else 1
+            val nextRound = latestChat.round + roundStep
+            val isNowClosed = nextRound > latestChat.maxRounds
+
+            val bumpFactor = when (tactic) {
+                com.stradale.game.model.ChatTactic.GARANTIA_1_ANO -> 0.58
+                com.stradale.game.model.ChatTactic.TANQUE_TRANSFERENCIA -> 0.52
+                com.stradale.game.model.ChatTactic.PROCEDENCIA -> 0.45
+                else -> 0.40
+            }
+            val rawBump = latestChat.customerCounterOffer + ((offerPrice - latestChat.customerCounterOffer) * bumpFactor).toLong()
+            val bumpedCounter = ((rawBump / 500.0).toLong() * 500L)
+                .coerceAtLeast(latestChat.customerCounterOffer + 500L)
+                .coerceAtMost((offerPrice - 500L).coerceAtLeast(latestChat.customerCounterOffer))
+
+            val nextMood = when {
+                isNowClosed -> "Sem acordo"
+                roundStep == 2 -> "Impaciente"
+                nextRound == latestChat.maxRounds -> "Última chance"
+                nextRound == 3 -> "Firme"
+                else -> "Pensando"
+            }
+
+            val bumpedFmt = CurrencyFormatter.formatFullBrl(bumpedCounter)
+            val replyText = if (isNowClosed) {
+                if (tactic == com.stradale.game.model.ChatTactic.URGENCIA) {
+                    "Não gosto de fechar na pressão. Pode vender pro outro interessado, vou continuar procurando!"
+                } else {
+                    "Poxa, realmente passa do meu orçamento. Vou continuar pesquisando outras opções, obrigado!"
+                }
+            } else {
+                when (tactic) {
+                    com.stradale.game.model.ChatTactic.GARANTIA_1_ANO ->
+                        "A garantia de 1 ano ajuda bastante! Consigo esticar até $bumpedFmt. Fecha comigo?"
+                    com.stradale.game.model.ChatTactic.TANQUE_TRANSFERENCIA ->
+                        "Gostei do tanque cheio + transferência! Subo minha proposta pra $bumpedFmt, o que acha?"
+                    com.stradale.game.model.ChatTactic.PROCEDENCIA ->
+                        "Bom saber que o laudo tá aprovado. Consigo melhorar pra $bumpedFmt — vamos fechar?"
+                    com.stradale.game.model.ChatTactic.URGENCIA ->
+                        if (roundStep == 2) {
+                            "Calma lá, não vou pagar acima do que posso só por pressa. Meu máximo agora é $bumpedFmt."
+                        } else {
+                            "Não quero perder esse carro, mas ainda tá salgado... chego em $bumpedFmt agora!"
+                        }
+                    com.stradale.game.model.ChatTactic.NONE ->
+                        "Ainda está um pouco acima pra mim... consigo subir até $bumpedFmt. Fechamos?"
+                }
+            }
+
+            val replyMsg = com.stradale.game.model.ChatMessage(
+                id = java.util.UUID.randomUUID().toString(),
+                fromPlayer = false,
+                text = replyText,
+                proposedPrice = if (isNowClosed) null else bumpedCounter,
+                timestampMillis = System.currentTimeMillis()
+            )
+
+            val updatedChats = latestState.activeChats.map { c ->
+                if (c.id == chatId) {
+                    c.copy(
+                        lastAskingPrice = offerPrice,
+                        customerCounterOffer = if (isNowClosed) c.customerCounterOffer else bumpedCounter,
+                        round = nextRound.coerceAtMost(c.maxRounds),
+                        mood = nextMood,
+                        isClosed = isNowClosed,
+                        hasUnread = false,
+                        messages = c.messages + replyMsg
+                    )
+                } else c
+            }
+            persistAndUpdate(latestState.copy(activeChats = updatedChats))
+            _uiState.update { it.copy(typingChatId = null) }
         }
-        persistAndUpdate(current.copy(ipvaCount = nextIpva, activeChats = updatedChats))
     }
 
     fun signInWithGoogleFirebase(activity: android.app.Activity) {

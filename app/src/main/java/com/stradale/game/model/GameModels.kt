@@ -145,6 +145,7 @@ data class ChatMessage(
     val fromPlayer: Boolean,
     val text: String,
     val proposedPrice: Long? = null,
+    val tacticLabel: String? = null,
     val timestampMillis: Long = 0L
 )
 
@@ -158,11 +159,26 @@ data class NegotiationChat(
     val lastAskingPrice: Long,
     val customerCounterOffer: Long,
     val round: Int = 1,
-    val maxRounds: Int = 3,
+    val maxRounds: Int = 4,
+    val mood: String = "Interessado",
     val isClosed: Boolean = false,
     val hasUnread: Boolean = true,
     val messages: List<ChatMessage> = emptyList()
 )
+
+enum class ChatTactic(
+    val shortTitle: String,
+    val badgeText: String,
+    val bonusChancePercent: Int,
+    val costBrl: Long,
+    val risksExtraPatience: Boolean = false
+) {
+    NONE("Proposta normal", "Padrão", 0, 0L, false),
+    PROCEDENCIA("Laudo & Revisão", "+6% · Grátis", 6, 0L, false),
+    TANQUE_TRANSFERENCIA("Tanque + Transf.", "+14% · -R$ 1,5 mil", 14, 1_500L, false),
+    GARANTIA_1_ANO("Garantia 1 ano", "+20% · -R$ 2,5 mil", 20, 2_500L, false),
+    URGENCIA("Outro interessado", "+12% · Arriscado", 12, 0L, true)
+}
 
 @Serializable
 enum class PlayerGender(val label: String) {
