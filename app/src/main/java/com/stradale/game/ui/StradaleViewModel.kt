@@ -46,6 +46,9 @@ data class StradaleUiState(
     val showTrophyRoadSheet: Boolean = false,
     val isCheckingUpdate: Boolean = false,
     val updateResult: UpdateCheckResult? = null,
+    val isDownloadingUpdate: Boolean = false,
+    val downloadProgress: Float = 0f,
+    val downloadedApkPath: String? = null,
     val feedbackBanner: FeedbackBanner? = null
 )
 
@@ -430,6 +433,61 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
                 is UpdateCheckResult.Error ->
                     showFeedback(result.message, false)
             }
+        }
+    }
+
+    fun downloadAndInstallUpdate(downloadUrl: String) {
+        if (_uiState.value.isDownloadingUpdate) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isDownloadingUpdate = true,
+                    downloadProgress = 0f,
+                    downloadedApkPath = null
+                )
+            }
+            val appCtx = getApplication<Application>().applicationContext
+            val downloadResult = AppUpdateChecker.downloadApkInApp(
+                context = appCtx,
+                downloadUrl = downloadUrl,
+                onProgress = { pct ->
+                    _uiState.update { it.copy(downloadProgress = pct) }
+                }
+            )
+            downloadResult.fold(
+                onSuccess = { apkFile ->
+                    _uiState.update {
+                        it.copy(
+                            isDownloadingUpdate = false,
+                            downloadProgress = 1f,
+                            downloadedApkPath = apkFile.absolutePath
+                        )
+                    }
+                    val launched = AppUpdateChecker.launchApkInstaller(appCtx, apkFile)
+                    if (!launched) {
+                        showFeedback("Ative 'Permitir desta fonte' e volte para instalar o APK.", true)
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(isDownloadingUpdate = false, downloadProgress = 0f) }
+                    showFeedback(err.message ?: "Falha ao baixar atualização.", false)
+                }
+            )
+        }
+    }
+
+    fun installDownloadedApk() {
+        val path = _uiState.value.downloadedApkPath ?: return
+        val file = java.io.File(path)
+        if (!file.exists()) {
+            _uiState.update { it.copy(downloadedApkPath = null) }
+            showFeedback("Arquivo expirado. Clique em baixar novamente.", false)
+            return
+        }
+        val appCtx = getApplication<Application>().applicationContext
+        val launched = AppUpdateChecker.launchApkInstaller(appCtx, file)
+        if (!launched) {
+            showFeedback("Ative 'Permitir desta fonte' e toque em Instalar novamente.", true)
         }
     }
 

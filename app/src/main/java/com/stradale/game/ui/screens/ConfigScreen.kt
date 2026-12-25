@@ -80,16 +80,20 @@ fun ConfigScreen(
     gameState: GameState,
     isCheckingUpdate: Boolean,
     updateResult: UpdateCheckResult?,
+    isDownloadingUpdate: Boolean,
+    downloadProgress: Float,
+    hasDownloadedApk: Boolean,
     onUpdateStoreName: (String) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
     onReplayOnboarding: () -> Unit,
     onRedeemCode: (String) -> Unit,
     onCheckUpdate: () -> Unit,
+    onDownloadAndInstallUpdate: (String) -> Unit,
+    onInstallDownloadedApk: () -> Unit,
     onGenerateBackupKey: () -> String,
     onRestoreBackupKey: (String) -> Unit,
     onResetProgress: () -> Unit
 ) {
-    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
 
     var showRenameDialog by remember { mutableStateOf(false) }
@@ -164,7 +168,7 @@ fun ConfigScreen(
             }
         }
 
-        // 2. Atualizações do App (direto do GitHub Releases)
+        // 2. Atualizações do App (100% dentro do app!)
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -197,7 +201,7 @@ fun ConfigScreen(
                         is UpdateCheckResult.UpdateAvailable -> {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 color = Color(0xFFECFDF5),
                                 border = BorderStroke(1.dp, StradaleColors.MintAccent)
                             ) {
@@ -205,25 +209,63 @@ fun ConfigScreen(
                                     Text(
                                         text = "Nova versão v${updateResult.latestVersion} disponível!",
                                         fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 13.sp,
+                                        fontSize = 13.5.sp,
                                         color = StradaleColors.DeepEmerald
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    Button(
-                                        onClick = {
-                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(updateResult.downloadUrl))
-                                            context.startActivity(intent)
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = StradaleColors.DeepEmerald,
-                                            contentColor = StradaleColors.LimeNeon
+
+                                    if (isDownloadingUpdate) {
+                                        val pct = (downloadProgress * 100).toInt()
+                                        Text(
+                                            text = "Baixando atualização dentro do app... $pct%",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = StradaleColors.RacingGreen
                                         )
-                                    ) {
-                                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Baixar atualização (APK)", fontWeight = FontWeight.ExtraBold)
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(8.dp)
+                                                .clip(RoundedCornerShape(99.dp))
+                                                .background(Color(0xFFD1FAE5))
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(downloadProgress.coerceAtLeast(0.04f))
+                                                    .height(8.dp)
+                                                    .clip(RoundedCornerShape(99.dp))
+                                                    .background(StradaleColors.RacingGreen)
+                                            )
+                                        }
+                                    } else if (hasDownloadedApk) {
+                                        Button(
+                                            onClick = onInstallDownloadedApk,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = StradaleColors.DeepEmerald,
+                                                contentColor = StradaleColors.LimeNeon
+                                            )
+                                        ) {
+                                            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("Instalar atualização pronta", fontWeight = FontWeight.ExtraBold)
+                                        }
+                                    } else {
+                                        Button(
+                                            onClick = { onDownloadAndInstallUpdate(updateResult.downloadUrl) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = StradaleColors.DeepEmerald,
+                                                contentColor = StradaleColors.LimeNeon
+                                            )
+                                        ) {
+                                            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("Baixar e instalar aqui", fontWeight = FontWeight.ExtraBold)
+                                        }
                                     }
                                 }
                             }
