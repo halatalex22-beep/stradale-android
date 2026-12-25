@@ -1,0 +1,26 @@
+{
+  "projectId": "genuine-equinox-n4flp",
+  "firestoreDatabaseId": "stradale-db",
+  "entities": {
+    "UserSave": {
+      "title": "UserSave",
+      "description": "Cloud backup of a player's Stradale dealership GameState.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "storeName": { "type": "string", "description": "Display name of the player's dealership." },
+        "cash": { "type": "integer", "description": "Current liquid cash in BRL." },
+        "totalSales": { "type": "integer", "description": "Total completed car sales." },
+        "stateBlob": { "type": "string", "description": "STRADALE-KEY-1 GZIP+Base64 encoded GameState." },
+        "updatedAt": { "type": "integer", "description": "Epoch timestamp in milliseconds." }
+      },
+      "required": ["uid", "storeName", "cash", "totalSales", "stateBlob", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSave" },
+      "description": "Per-user private Stradale save document owned by {userId}."
+    }
+  }
+}

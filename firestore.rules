@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// Collection: users (ID: {userId} == request.auth.uid)
+//   - uid: string (required, immutable, matches {userId}, size 1..128)
+//   - storeName: string (required, size 1..40)
+//   - cash: int (required, 0..1000000000000)
+//   - totalSales: int (required, 0..10000000)
+//   - stateBlob: string (required, STRADALE-KEY-1 compressed GameState, size 1..200000)
+//   - updatedAt: int (required, epoch millis > 0)
+//
+// Access Matrix:
+// Collection users ->
+//   get: owner only (request.auth.uid == userId)
+//   list: denied (players only access their own save document)
+//   create: owner only (request.resource.data.uid == userId && isValidUserSave)
+//   update: owner only (isValidUserSave && uid immutable)
+//   delete: owner only
+// All other paths -> denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidUserSave(data) {
+      return data.keys().hasAll(['uid', 'storeName', 'cash', 'totalSales', 'stateBlob', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'storeName', 'cash', 'totalSales', 'stateBlob', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 40
+        && data.cash is int && data.cash >= 0 && data.cash <= 1000000000000
+        && data.totalSales is int && data.totalSales >= 0 && data.totalSales <= 10000000
+        && data.stateBlob is string && data.stateBlob.size() >= 1 && data.stateBlob.size() <= 200000
+        && data.updatedAt is int && data.updatedAt > 0;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && isValidUserSave(request.resource.data);
+      allow update: if isOwner(userId)
+        && isValidUserSave(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid']);
+      allow delete: if isOwner(userId);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

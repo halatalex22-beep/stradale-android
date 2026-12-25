@@ -67,6 +67,7 @@ import com.stradale.game.ui.FeedbackBanner
 import com.stradale.game.ui.StradaleViewModel
 import com.stradale.game.ui.components.GreenVerifiedBadge
 import com.stradale.game.ui.components.PlayerAvatar
+import com.stradale.game.ui.screens.ChatHubDialog
 import com.stradale.game.ui.screens.ConfigScreen
 import com.stradale.game.ui.screens.LojaScreen
 import com.stradale.game.ui.screens.MercadoScreen
@@ -117,16 +118,38 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
     }
 
     if (!uiState.gameState.hasSeenOnboarding) {
-        StartScreen(
-            gameState = uiState.gameState,
-            onSelectGender = viewModel::selectPlayerGender,
-            onPickPhoto = viewModel::saveCustomPhoto,
-            onClearPhoto = viewModel::clearCustomPhoto,
-            onConnectGoogle = viewModel::connectGoogleAccount,
-            onCompleteStart = viewModel::completeStartSetup
-        )
+        Box(modifier = Modifier.fillMaxSize()) {
+            StartScreen(
+                gameState = uiState.gameState,
+                isSigningInWithGoogle = uiState.isSigningInWithGoogle,
+                onSelectGender = viewModel::selectPlayerGender,
+                onPickPhoto = viewModel::saveCustomPhoto,
+                onClearPhoto = viewModel::clearCustomPhoto,
+                onGoogleSignIn = viewModel::signInWithGoogleFirebase,
+                onCompleteStart = viewModel::completeStartSetup
+            )
+            AnimatedVisibility(
+                visible = uiState.feedbackBanner != null,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                uiState.feedbackBanner?.let { banner ->
+                    FeedbackToast(
+                        banner = banner,
+                        onDismiss = viewModel::dismissFeedback
+                    )
+                }
+            }
+        }
         return
     }
+
+    val unreadChats = uiState.gameState.activeChats.count { it.hasUnread && !it.isClosed }
+    val openChats = uiState.gameState.activeChats.count { !it.isClosed }
 
     Scaffold(
         containerColor = StradaleColors.Background,
@@ -162,6 +185,8 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                     negotiatingCustomer = uiState.negotiatingCustomer,
                     saleResultOverlay = uiState.saleResultOverlay,
                     canUndo = uiState.dismissedHistory.isNotEmpty(),
+                    unreadChatCount = unreadChats,
+                    openChatCount = openChats,
                     onAcceptCustomer = viewModel::acceptCurrentCustomer,
                     onRejectCustomer = viewModel::rejectCurrentCustomer,
                     onUndoCustomer = viewModel::undoLastDismissedCustomer,
@@ -169,6 +194,8 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                         viewModel.openTrophyRoad(true)
                         viewModel.selectTab(AppTab.RANKING)
                     },
+                    onOpenChatHub = { viewModel.openChatHub(null) },
+                    onOpenChatById = { viewModel.openChatHub(it) },
                     onCloseNegotiation = viewModel::closeNegotiation,
                     onDismissSaleResult = viewModel::dismissSaleResult,
                     onJumpToMarket = viewModel::jumpToMarketForModel,
@@ -215,6 +242,18 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                     onGenerateBackupKey = viewModel::generateBackupKey,
                     onRestoreBackupKey = viewModel::restoreFromBackupKey,
                     onResetProgress = viewModel::resetProgress
+                )
+            }
+
+            if (uiState.showChatHub) {
+                ChatHubDialog(
+                    gameState = uiState.gameState,
+                    selectedChatId = uiState.selectedChatId,
+                    onSelectChat = viewModel::selectChat,
+                    onCloseHub = viewModel::closeChatHub,
+                    onSendCounterOffer = viewModel::sendChatCounterOffer,
+                    onAcceptCustomerCounter = viewModel::acceptCustomerChatCounter,
+                    onDeleteChat = viewModel::deleteChat
                 )
             }
 

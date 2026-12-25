@@ -1,5 +1,6 @@
 package com.stradale.game.ui.screens
 
+import android.app.Activity
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -27,16 +28,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Storefront
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -44,7 +43,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -72,14 +71,15 @@ import com.stradale.game.ui.theme.StradaleColors
 @Composable
 fun StartScreen(
     gameState: GameState,
+    isSigningInWithGoogle: Boolean,
     onSelectGender: (PlayerGender) -> Unit,
     onPickPhoto: (Uri) -> Unit,
     onClearPhoto: () -> Unit,
-    onConnectGoogle: (name: String, email: String) -> Unit,
+    onGoogleSignIn: (Activity) -> Unit,
     onCompleteStart: (storeName: String) -> Unit
 ) {
+    val context = LocalContext.current
     var storeName by remember(gameState.playerStoreName) { mutableStateOf(gameState.playerStoreName) }
-    var showGoogleDialog by remember { mutableStateOf(false) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -313,7 +313,13 @@ fun StartScreen(
                         }
                     } else {
                         OutlinedButton(
-                            onClick = { showGoogleDialog = true },
+                            onClick = {
+                                val activity = context as? Activity
+                                if (activity != null && !isSigningInWithGoogle) {
+                                    onGoogleSignIn(activity)
+                                }
+                            },
+                            enabled = !isSigningInWithGoogle,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp),
@@ -324,17 +330,31 @@ fun StartScreen(
                                 contentColor = StradaleColors.TextPrimary
                             )
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_google_logo),
-                                contentDescription = "Google",
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "Conectar ao Google (+R$ 100 mil)",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.5.sp
-                            )
+                            if (isSigningInWithGoogle) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = StradaleColors.RacingGreen
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "Conectando ao Google...",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp
+                                )
+                            } else {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_google_logo),
+                                    contentDescription = "Google",
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "Conectar ao Google (+R$ 100 mil)",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp
+                                )
+                            }
                         }
                     }
                 }
@@ -362,58 +382,6 @@ fun StartScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
         }
-    }
-
-    if (showGoogleDialog) {
-        var nameField by remember { mutableStateOf(if (gameState.playerName == "Você") "" else gameState.playerName) }
-        var emailField by remember { mutableStateOf(gameState.googleEmail ?: "") }
-
-        AlertDialog(
-            onDismissRequest = { showGoogleDialog = false },
-            icon = {
-                Icon(Icons.Rounded.AccountCircle, contentDescription = null, tint = StradaleColors.RacingGreen, modifier = Modifier.size(34.dp))
-            },
-            title = { Text("Conectar conta Google", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Vincule seu nome e e-mail Google para liberar o selo Verificado Verde e ganhar +R$ 100 mil de bônus inicial!",
-                        fontSize = 12.5.sp,
-                        color = StradaleColors.TextSecondary
-                    )
-                    OutlinedTextField(
-                        value = nameField,
-                        onValueChange = { nameField = it },
-                        singleLine = true,
-                        label = { Text("Seu nome") },
-                        placeholder = { Text("Ex: Alex Silva") }
-                    )
-                    OutlinedTextField(
-                        value = emailField,
-                        onValueChange = { emailField = it },
-                        singleLine = true,
-                        label = { Text("E-mail Google") },
-                        placeholder = { Text("voce@gmail.com") }
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (emailField.contains("@")) {
-                            onConnectGoogle(nameField.ifBlank { emailField.substringBefore("@") }, emailField.trim())
-                            showGoogleDialog = false
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = StradaleColors.RacingGreen)
-                ) {
-                    Text("Conectar", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showGoogleDialog = false }) { Text("Cancelar") }
-            }
-        )
     }
 }
 

@@ -135,7 +135,33 @@ data class GameState(
     val playerName: String = "Você",
     val googleEmail: String? = null,
     val customPhotoPath: String? = null,
-    val googleBonusClaimed: Boolean = false
+    val googleBonusClaimed: Boolean = false,
+    val activeChats: List<NegotiationChat> = emptyList()
+)
+
+@Serializable
+data class ChatMessage(
+    val id: String,
+    val fromPlayer: Boolean,
+    val text: String,
+    val proposedPrice: Long? = null,
+    val timestampMillis: Long = 0L
+)
+
+@Serializable
+data class NegotiationChat(
+    val id: String,
+    val customer: CustomerOffer,
+    val ownedCarId: String,
+    val carModelId: String,
+    val carName: String,
+    val lastAskingPrice: Long,
+    val customerCounterOffer: Long,
+    val round: Int = 1,
+    val maxRounds: Int = 3,
+    val isClosed: Boolean = false,
+    val hasUnread: Boolean = true,
+    val messages: List<ChatMessage> = emptyList()
 )
 
 @Serializable

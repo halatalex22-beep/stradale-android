@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -38,6 +39,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,7 +76,8 @@ import kotlin.math.sin
 @Composable
 fun SaleResultDialog(
     result: SaleResultOverlay,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenChat: (String) -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(result) {
@@ -87,7 +90,11 @@ fun SaleResultDialog(
     ) {
         when (result) {
             is SaleResultOverlay.Sold -> SoldCelebrationCard(result = result, onDismiss = onDismiss)
-            is SaleResultOverlay.Rejected -> RejectedResultCard(result = result, onDismiss = onDismiss)
+            is SaleResultOverlay.Rejected -> RejectedResultCard(
+                result = result,
+                onDismiss = onDismiss,
+                onOpenChat = { onOpenChat(result.chatId) }
+            )
             is SaleResultOverlay.Defaulted -> DefaultedResultCard(result = result, onDismiss = onDismiss)
         }
     }
@@ -442,7 +449,8 @@ private fun SoldCelebrationCard(
 @Composable
 private fun RejectedResultCard(
     result: SaleResultOverlay.Rejected,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenChat: () -> Unit
 ) {
     val model = CarCatalog.findById(result.carModelId)
 
@@ -500,21 +508,39 @@ private fun RejectedResultCard(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Seu ${result.carName} continua no seu estoque. Tente uma margem menor ou use IPVA Pago!",
+                    text = "${result.customerName} foi para o Chat de Negociação esperando uma contraproposta!",
                     fontSize = 12.sp,
                     color = StradaleColors.TextSecondary,
                     textAlign = TextAlign.Center
                 )
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 Button(
-                    onClick = onDismiss,
+                    onClick = onOpenChat,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = StradaleColors.RacingGreen)
                 ) {
-                    Text("Próximo cliente", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Icon(
+                        imageVector = Icons.Rounded.ChatBubbleOutline,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Negociar no Chat", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, StradaleColors.Divider),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = StradaleColors.TextSecondary)
+                ) {
+                    Text("Próximo cliente", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }
