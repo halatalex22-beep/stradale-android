@@ -360,7 +360,7 @@ object StradaleEngine {
                 updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
             }
             BoostType.MYSTERY_CRATE -> {
-                val pool = CarCatalog.allModels.filter {
+                val pool = CarCatalog.cars.filter {
                     it.rarity == CarRarity.INCOMUM || it.rarity == CarRarity.RARO || it.rarity == CarRarity.EPICO
                 }
                 val wonModel = pool.random()
@@ -368,6 +368,7 @@ object StradaleEngine {
                     instanceId = "crate-${UUID.randomUUID()}",
                     modelId = wonModel.id,
                     purchasePrice = (wonModel.basePrice * 0.75).toLong(),
+                    currentValuation = wonModel.basePrice,
                     acquiredAtMillis = System.currentTimeMillis()
                 )
                 val updated = state.copy(

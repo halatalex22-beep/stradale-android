@@ -735,7 +735,7 @@ private fun EmployeeRichCard(
                         color = Color(0xFFECFDF5)
                     ) {
                         Text(
-                            text = "+${CurrencyFormatter.formatCompactBrl(employee.passiveIncomePerMinute)}/ciclo",
+                            text = "+${CurrencyFormatter.formatCompactBrl(employee.passiveCashPerMinute)}/ciclo",
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
@@ -870,7 +870,7 @@ private fun BoostRichCard(
 @Composable
 private fun RecentSaleRichCard(sale: SaleRecord) {
     val model = remember(sale.carName) {
-        CarCatalog.allModels.firstOrNull { it.name == sale.carName }
+        CarCatalog.cars.firstOrNull { it.name == sale.carName }
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -893,7 +893,7 @@ private fun RecentSaleRichCard(sale: SaleRecord) {
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(3.dp)) {
                     CarIllustration(
-                        modelId = model?.id ?: "audi_a3_sportback",
+                        modelId = model?.id ?: "audi_a3_sportback_16",
                         bodyType = model?.bodyType ?: BodyType.HATCH,
                         modifier = Modifier.fillMaxSize()
                     )
