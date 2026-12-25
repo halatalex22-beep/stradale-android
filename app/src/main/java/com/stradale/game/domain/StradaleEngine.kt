@@ -1,0 +1,415 @@
+package com.stradale.game.domain
+
+import com.stradale.game.data.CarCatalog
+import com.stradale.game.model.BoostType
+import com.stradale.game.model.CarModel
+import com.stradale.game.model.CustomerOffer
+import com.stradale.game.model.GameState
+import com.stradale.game.model.LeaderboardEntry
+import com.stradale.game.model.OwnedCar
+import com.stradale.game.model.ProposalOutcome
+import com.stradale.game.model.SaleRecord
+import java.util.UUID
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+import kotlin.random.Random
+
+object StradaleEngine {
+
+    const val CHALLENGE_50_TARGET = 50
+    const val CHALLENGE_50_PISTONS_REWARD = 10_000
+    const val IPVA_CHANCE_BONUS = 15
+    const val SUPER_LUCRO_MULTIPLIER = 1.5
+
+    fun createInitialState(nowMillis: Long = System.currentTimeMillis()): GameState {
+        val starterOwned = CarCatalog.starterCarIds.mapIndexedNotNull { idx, modelId ->
+            val model = CarCatalog.findById(modelId) ?: return@mapIndexedNotNull null
+            OwnedCar(
+                instanceId = "starter-$idx-$modelId",
+                modelId = model.id,
+                purchasePrice = model.basePrice,
+                currentValuation = model.basePrice,
+                inCollection = false,
+                acquiredAtMillis = nowMillis - (6 - idx) * 60_000L
+            )
+        }
+        val initialPatrimonio = 125_000L + starterOwned.sumOf { it.currentValuation }
+        return GameState(
+            playerStoreName = "Minha Loja Stradale",
+            cash = 125_000L,
+            pistons = 1_000,
+            ipvaCount = 30,
+            superLucroCount = 30,
+            undoCount = 20,
+            ownedCars = starterOwned,
+            patrimonioHistory = listOf(initialPatrimonio - 12_000L, initialPatrimonio - 4_000L, initialPatrimonio),
+            hasSeenOnboarding = false
+        )
+    }
+
+    fun calculatePatrimonio(state: GameState): Long =
+        state.cash + state.ownedCars.sumOf { it.currentValuation }
+
+    fun calculatePlayerLevel(totalSales: Int): Int = when {
+        totalSales >= 80 -> 8
+        totalSales >= 60 -> 7
+        totalSales >= 45 -> 6
+        totalSales >= 30 -> 5
+        totalSales >= 18 -> 4
+        totalSales >= 10 -> 3
+        totalSales >= 4 -> 2
+        else -> 1
+    }
+
+    fun salesNeededForNextLevel(totalSales: Int): Int? = when {
+        totalSales < 4 -> 4 - totalSales
+        totalSales < 10 -> 10 - totalSales
+        totalSales < 18 -> 18 - totalSales
+        totalSales < 30 -> 30 - totalSales
+        totalSales < 45 -> 45 - totalSales
+        totalSales < 60 -> 60 - totalSales
+        totalSales < 80 -> 80 - totalSales
+        else -> null
+    }
+
+    fun employeeClosingBonus(state: GameState): Int =
+        CarCatalog.employees
+            .filter { it.id in state.hiredEmployeeIds }
+            .sumOf { it.closingBonusPercent }
+
+    fun employeePassiveIncomePerMinute(state: GameState): Long =
+        CarCatalog.employees
+            .filter { it.id in state.hiredEmployeeIds }
+            .sumOf { it.passiveCashPerMinute }
+
+    fun generateCustomer(state: GameState, random: Random = Random.Default): CustomerOffer {
+        val stockCars = state.ownedCars.filter { !it.inCollection }
+        val level = calculatePlayerLevel(state.totalSales)
+        val unlockedCatalog = CarCatalog.cars.filter { it.minLevel <= level + 1 }
+
+        // 75% chance customer wants a car currently in stock (when stock is non-empty)
+        val targetModel: CarModel = if (stockCars.isNotEmpty() && random.nextDouble() < 0.78) {
+            val chosen = stockCars[random.nextInt(stockCars.size)]
+            CarCatalog.findById(chosen.modelId) ?: CarCatalog.cars.first()
+        } else {
+            val pool = unlockedCatalog.ifEmpty { CarCatalog.cars }
+            pool[random.nextInt(pool.size)]
+        }
+
+        val (customerName, avatarColor) = CarCatalog.customerProfiles[random.nextInt(CarCatalog.customerProfiles.size)]
+        val initials = customerName.split(" ")
+            .take(2)
+            .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+            .joinToString("")
+
+        val isVip = random.nextDouble() < 0.18
+        val marketFactor = if (isVip) {
+            1.08 + random.nextDouble() * 0.10 // +8% to +18% above market
+        } else {
+            0.96 + random.nextDouble() * 0.16 // -4% to +12% around market
+        }
+
+        val matchingOwned = stockCars.firstOrNull { it.modelId == targetModel.id }
+        val referenceValue = matchingOwned?.currentValuation ?: targetModel.basePrice
+        val baseOffer = ((referenceValue * marketFactor) / 500.0).roundToLong() * 500L
+        val maxWilling = ((baseOffer * (1.28 + random.nextDouble() * 0.14)) / 500.0).roundToLong() * 500L
+
+        val (marginTitle, marginSubtitle) = when {
+            marketFactor >= 1.07 -> "Acima do mercado" to "Boa margem potencial"
+            marketFactor >= 1.00 -> "Na média FIPE" to "Negociação equilibrada"
+            else -> "Oferta apertada" to "Exige boa contra-proposta"
+        }
+
+        val riskRoll = random.nextDouble()
+        val (trustTitle, riskPercent) = when {
+            isVip || riskRoll < 0.70 -> "Confiável" to 0
+            riskRoll < 0.90 -> "Perfil moderado" to 4
+            else -> "Alto risco" to 10
+        }
+
+        return CustomerOffer(
+            id = UUID.randomUUID().toString(),
+            name = customerName,
+            initials = initials,
+            avatarColorHex = avatarColor,
+            requestedModelId = targetModel.id,
+            requestedModelName = targetModel.name,
+            isSpecialVip = isVip,
+            marketMarginTitle = marginTitle,
+            marketMarginSubtitle = marginSubtitle,
+            trustTitle = trustTitle,
+            defaultRiskPercent = riskPercent,
+            baseOfferPrice = max(5_000L, baseOffer),
+            maxWillingPrice = max(baseOffer + 2_000L, maxWilling)
+        )
+    }
+
+    fun calculateClosingChance(
+        offer: CustomerOffer,
+        askingPrice: Long,
+        useIpva: Boolean,
+        employeeBonusPercent: Int = 0
+    ): Int {
+        val basePrice = max(1L, offer.baseOfferPrice).toDouble()
+        val markupRatio = ((askingPrice - offer.baseOfferPrice).toDouble() / basePrice).coerceAtLeast(0.0)
+        // 0% markup -> ~88% base chance; +20% markup -> ~56%; +40% markup -> ~24%
+        val baseChance = (88.0 - markupRatio * 160.0).roundToInt()
+        val ipvaBonus = if (useIpva) IPVA_CHANCE_BONUS else 0
+        return (baseChance + ipvaBonus + employeeBonusPercent).coerceIn(8, 98)
+    }
+
+    fun calculatePotentialProfit(
+        car: OwnedCar,
+        askingPrice: Long,
+        useSuperLucro: Boolean
+    ): Long {
+        val rawProfit = askingPrice - car.purchasePrice
+        return if (useSuperLucro && rawProfit > 0L) {
+            (rawProfit * SUPER_LUCRO_MULTIPLIER).roundToLong()
+        } else {
+            rawProfit
+        }
+    }
+
+    fun evaluateProposal(
+        state: GameState,
+        offer: CustomerOffer,
+        car: OwnedCar,
+        askingPrice: Long,
+        useIpva: Boolean,
+        useSuperLucro: Boolean,
+        random: Random = Random.Default,
+        nowMillis: Long = System.currentTimeMillis()
+    ): ProposalOutcome {
+        val applyIpva = useIpva && state.ipvaCount > 0
+        val applySuperLucro = useSuperLucro && state.superLucroCount > 0
+
+        val closingChance = calculateClosingChance(
+            offer = offer,
+            askingPrice = askingPrice,
+            useIpva = applyIpva,
+            employeeBonusPercent = employeeClosingBonus(state)
+        )
+
+        val nextIpva = if (applyIpva) state.ipvaCount - 1 else state.ipvaCount
+        val nextSuperLucro = if (applySuperLucro) state.superLucroCount - 1 else state.superLucroCount
+
+        // Check calote (default) risk first if customer has risk > 0
+        if (offer.defaultRiskPercent > 0 && random.nextInt(100) < offer.defaultRiskPercent) {
+            val penalty = (car.purchasePrice * 0.08).roundToLong().coerceAtMost(state.cash)
+            val updated = state.copy(
+                cash = max(0L, state.cash - penalty),
+                ipvaCount = nextIpva,
+                superLucroCount = nextSuperLucro
+            )
+            return ProposalOutcome.Defaulted(updatedState = updated, penalty = penalty)
+        }
+
+        val accepted = random.nextInt(100) < closingChance
+        if (!accepted) {
+            val updated = state.copy(
+                ipvaCount = nextIpva,
+                superLucroCount = nextSuperLucro
+            )
+            return ProposalOutcome.Rejected(
+                updatedState = updated,
+                reason = "${offer.name} achou o valor alto demais e encerrou a negociação."
+            )
+        }
+
+        val rawProfit = askingPrice - car.purchasePrice
+        val bonusProfit = if (applySuperLucro && rawProfit > 0L) {
+            (rawProfit * (SUPER_LUCRO_MULTIPLIER - 1.0)).roundToLong()
+        } else {
+            0L
+        }
+        val finalProfit = rawProfit + bonusProfit
+        val cashReceived = askingPrice + bonusProfit
+
+        val remainingCars = state.ownedCars.filterNot { it.instanceId == car.instanceId }
+        val newSales = state.totalSales + 1
+        val trophiesEarned = if (offer.isSpecialVip) 3 else 1
+
+        val hitChallenge50 = !state.challenge50Claimed && newSales >= CHALLENGE_50_TARGET
+        val extraPistons = if (hitChallenge50) CHALLENGE_50_PISTONS_REWARD else 0
+
+        val record = SaleRecord(
+            id = UUID.randomUUID().toString(),
+            carName = CarCatalog.findById(car.modelId)?.name ?: offer.requestedModelName,
+            customerName = offer.name,
+            salePrice = cashReceived,
+            profit = finalProfit,
+            usedIpva = applyIpva,
+            usedSuperLucro = applySuperLucro,
+            timestampMillis = nowMillis
+        )
+
+        val interimState = state.copy(
+            cash = state.cash + cashReceived,
+            pistons = state.pistons + extraPistons,
+            ipvaCount = nextIpva,
+            superLucroCount = nextSuperLucro,
+            totalSales = newSales,
+            totalRevenue = state.totalRevenue + cashReceived,
+            totalProfit = state.totalProfit + finalProfit,
+            trophies = state.trophies + trophiesEarned,
+            challenge50Claimed = state.challenge50Claimed || hitChallenge50,
+            ownedCars = remainingCars,
+            recentSales = (listOf(record) + state.recentSales).take(20)
+        )
+
+        val newPatrimonio = calculatePatrimonio(interimState)
+        val updatedState = interimState.copy(
+            patrimonioHistory = (interimState.patrimonioHistory + newPatrimonio).takeLast(24)
+        )
+
+        return ProposalOutcome.Accepted(
+            updatedState = updatedState,
+            profit = finalProfit,
+            salePrice = cashReceived,
+            trophiesEarned = trophiesEarned,
+            unlockedChallenge50 = hitChallenge50
+        )
+    }
+
+    fun buyCarFromMarket(
+        state: GameState,
+        model: CarModel,
+        nowMillis: Long = System.currentTimeMillis()
+    ): GameState? {
+        if (state.cash < model.basePrice) return null
+        if (calculatePlayerLevel(state.totalSales) < model.minLevel) return null
+
+        val owned = OwnedCar(
+            instanceId = UUID.randomUUID().toString(),
+            modelId = model.id,
+            purchasePrice = model.basePrice,
+            currentValuation = model.basePrice,
+            inCollection = false,
+            acquiredAtMillis = nowMillis
+        )
+        return state.copy(
+            cash = state.cash - model.basePrice,
+            ownedCars = listOf(owned) + state.ownedCars
+        )
+    }
+
+    fun quickSellCar(state: GameState, ownedCarId: String): Pair<GameState, Long>? {
+        val car = state.ownedCars.firstOrNull { it.instanceId == ownedCarId } ?: return null
+        val payout = (car.currentValuation * 0.80).roundToLong()
+        val updated = state.copy(
+            cash = state.cash + payout,
+            ownedCars = state.ownedCars.filterNot { it.instanceId == ownedCarId }
+        )
+        val newPatrimonio = calculatePatrimonio(updated)
+        return updated.copy(
+            patrimonioHistory = (updated.patrimonioHistory + newPatrimonio).takeLast(24)
+        ) to payout
+    }
+
+    fun toggleCollection(state: GameState, ownedCarId: String): GameState {
+        val updatedCars = state.ownedCars.map { car ->
+            if (car.instanceId == ownedCarId) car.copy(inCollection = !car.inCollection) else car
+        }
+        return state.copy(ownedCars = updatedCars)
+    }
+
+    fun hireEmployee(state: GameState, employeeId: String): GameState? {
+        if (employeeId in state.hiredEmployeeIds) return null
+        val employee = CarCatalog.employees.firstOrNull { it.id == employeeId } ?: return null
+        if (state.cash < employee.hireCost) return null
+        return state.copy(
+            cash = state.cash - employee.hireCost,
+            hiredEmployeeIds = state.hiredEmployeeIds + employeeId
+        )
+    }
+
+    fun collectPassiveIncome(state: GameState): Pair<GameState, Long> {
+        val perMin = employeePassiveIncomePerMinute(state)
+        if (perMin <= 0L) return state to 0L
+        val updated = state.copy(cash = state.cash + perMin)
+        val newPatrimonio = calculatePatrimonio(updated)
+        return updated.copy(
+            patrimonioHistory = (updated.patrimonioHistory + newPatrimonio).takeLast(24)
+        ) to perMin
+    }
+
+    fun buyBoostWithPistons(state: GameState, boostType: BoostType): GameState? {
+        if (state.pistons < boostType.pistonsCost) return null
+        return when (boostType) {
+            BoostType.IPVA_PACK -> state.copy(
+                pistons = state.pistons - boostType.pistonsCost,
+                ipvaCount = state.ipvaCount + boostType.quantity
+            )
+            BoostType.SUPER_LUCRO_PACK -> state.copy(
+                pistons = state.pistons - boostType.pistonsCost,
+                superLucroCount = state.superLucroCount + boostType.quantity
+            )
+            BoostType.UNDO_PACK -> state.copy(
+                pistons = state.pistons - boostType.pistonsCost,
+                undoCount = state.undoCount + boostType.quantity
+            )
+        }
+    }
+
+    fun claimTrophyStage(state: GameState, stageNumber: Int, nowMillis: Long = System.currentTimeMillis()): GameState? {
+        if (stageNumber in state.claimedTrophyStages) return null
+        val stage = CarCatalog.trophyRoadStages.firstOrNull { it.stage == stageNumber } ?: return null
+        if (state.totalSales < stage.requiredSales) return null
+
+        val bonusCar = stage.rewardCarModelId?.let { modelId ->
+            CarCatalog.findById(modelId)?.let { model ->
+                OwnedCar(
+                    instanceId = "reward-stage-$stageNumber-${UUID.randomUUID()}",
+                    modelId = model.id,
+                    purchasePrice = model.basePrice,
+                    currentValuation = model.basePrice,
+                    inCollection = false,
+                    acquiredAtMillis = nowMillis
+                )
+            }
+        }
+
+        val updated = state.copy(
+            cash = state.cash + stage.cashReward,
+            pistons = state.pistons + stage.pistonsReward,
+            claimedTrophyStages = state.claimedTrophyStages + stageNumber,
+            ownedCars = if (bonusCar != null) listOf(bonusCar) + state.ownedCars else state.ownedCars
+        )
+        val newPatrimonio = calculatePatrimonio(updated)
+        return updated.copy(
+            patrimonioHistory = (updated.patrimonioHistory + newPatrimonio).takeLast(24)
+        )
+    }
+
+    fun fluctuateMarketPrices(state: GameState, random: Random = Random.Default): GameState {
+        val updatedCars = state.ownedCars.map { car ->
+            val model = CarCatalog.findById(car.modelId)
+            val base = model?.basePrice ?: car.purchasePrice
+            val delta = 0.97 + random.nextDouble() * 0.065 // -3% to +3.5%
+            val nextVal = ((car.currentValuation * delta) / 500.0).roundToLong() * 500L
+            val clamped = nextVal.coerceIn((base * 0.80).roundToLong(), (base * 1.45).roundToLong())
+            car.copy(currentValuation = clamped)
+        }
+        return state.copy(ownedCars = updatedCars)
+    }
+
+    fun buildLeaderboard(state: GameState): List<LeaderboardEntry> {
+        val playerEntry = LeaderboardEntry(
+            rank = 0,
+            storeName = state.playerStoreName,
+            ownerName = "Você",
+            patrimonio = calculatePatrimonio(state),
+            salesCount = state.totalSales,
+            isPlayer = true
+        )
+        return (CarCatalog.simulatedCompetitors + playerEntry)
+            .sortedByDescending { it.patrimonio }
+            .mapIndexed { index, entry -> entry.copy(rank = index + 1) }
+    }
+
+    fun playerRank(state: GameState): Int =
+        buildLeaderboard(state).firstOrNull { it.isPlayer }?.rank ?: 1
+}

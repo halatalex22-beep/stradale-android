@@ -1,0 +1,158 @@
+package com.stradale.game.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class CarRarity(
+    val label: String,
+    val colorHex: Long,
+    val badgeBgHex: Long
+) {
+    COMUM("Comum", 0xFF475569, 0xFFE2E8F0),
+    INCOMUM("Incomum", 0xFF047857, 0xFFD1FAE5),
+    RARO("Raro", 0xFF1D4ED8, 0xFFDBEAFE),
+    EPICO("Épico", 0xFF7E22CE, 0xFFF3E8FF),
+    LENDARIO("Lendário", 0xFFB45309, 0xFFFEF3C7)
+}
+
+@Serializable
+enum class BodyType(val label: String) {
+    HATCH("Hatch"),
+    SEDA("Sedã"),
+    SUV("SUV"),
+    MINIVAN("Minivan"),
+    COUPE("Cupê"),
+    ESPORTIVO("Esportivo"),
+    HIPERCARRO("Hipercarro")
+}
+
+@Serializable
+data class CarModel(
+    val id: String,
+    val name: String,
+    val brand: String,
+    val year: Int,
+    val bodyType: BodyType,
+    val horsepower: Int,
+    val rarity: CarRarity,
+    val basePrice: Long,
+    val minLevel: Int = 1,
+    val accentColorHex: Long = 0xFF1E293B,
+    val isCarPass: Boolean = false
+)
+
+@Serializable
+data class OwnedCar(
+    val instanceId: String,
+    val modelId: String,
+    val purchasePrice: Long,
+    val currentValuation: Long,
+    val inCollection: Boolean = false,
+    val acquiredAtMillis: Long = 0L
+)
+
+@Serializable
+data class CustomerOffer(
+    val id: String,
+    val name: String,
+    val initials: String,
+    val avatarColorHex: Long,
+    val requestedModelId: String,
+    val requestedModelName: String,
+    val isSpecialVip: Boolean,
+    val marketMarginTitle: String,
+    val marketMarginSubtitle: String,
+    val trustTitle: String,
+    val defaultRiskPercent: Int,
+    val baseOfferPrice: Long,
+    val maxWillingPrice: Long
+)
+
+@Serializable
+data class Employee(
+    val id: String,
+    val name: String,
+    val role: String,
+    val hireCost: Long,
+    val passiveCashPerMinute: Long,
+    val closingBonusPercent: Int
+)
+
+@Serializable
+data class TrophyStage(
+    val stage: Int,
+    val requiredSales: Int,
+    val title: String,
+    val cashReward: Long = 0L,
+    val pistonsReward: Int = 0,
+    val rewardCarModelId: String? = null
+)
+
+@Serializable
+data class LeaderboardEntry(
+    val rank: Int,
+    val storeName: String,
+    val ownerName: String,
+    val patrimonio: Long,
+    val salesCount: Int,
+    val isPlayer: Boolean = false
+)
+
+@Serializable
+data class SaleRecord(
+    val id: String,
+    val carName: String,
+    val customerName: String,
+    val salePrice: Long,
+    val profit: Long,
+    val usedIpva: Boolean,
+    val usedSuperLucro: Boolean,
+    val timestampMillis: Long
+)
+
+@Serializable
+data class GameState(
+    val playerStoreName: String = "Minha Loja Stradale",
+    val cash: Long = 125_000L,
+    val pistons: Int = 1_000,
+    val ipvaCount: Int = 30,
+    val superLucroCount: Int = 30,
+    val undoCount: Int = 20,
+    val totalSales: Int = 0,
+    val totalRevenue: Long = 0L,
+    val totalProfit: Long = 0L,
+    val trophies: Int = 0,
+    val challenge50Claimed: Boolean = false,
+    val claimedTrophyStages: List<Int> = emptyList(),
+    val ownedCars: List<OwnedCar> = emptyList(),
+    val hiredEmployeeIds: List<String> = emptyList(),
+    val patrimonioHistory: List<Long> = listOf(448_000L),
+    val recentSales: List<SaleRecord> = emptyList(),
+    val hasSeenOnboarding: Boolean = false
+)
+
+enum class BoostType(val title: String, val description: String, val pistonsCost: Int, val quantity: Int) {
+    IPVA_PACK("Pacote 5× IPVA Pago", "+15% de chance de fechar cada negociação", 250, 5),
+    SUPER_LUCRO_PACK("Pacote 5× Super Lucro", "Multiplica o lucro líquido da venda por 1,5×", 400, 5),
+    UNDO_PACK("Pacote 10× Voltar", "Recupere clientes dispensados por engano", 150, 10)
+}
+
+sealed class ProposalOutcome {
+    data class Accepted(
+        val updatedState: GameState,
+        val profit: Long,
+        val salePrice: Long,
+        val trophiesEarned: Int,
+        val unlockedChallenge50: Boolean
+    ) : ProposalOutcome()
+
+    data class Rejected(
+        val updatedState: GameState,
+        val reason: String
+    ) : ProposalOutcome()
+
+    data class Defaulted(
+        val updatedState: GameState,
+        val penalty: Long
+    ) : ProposalOutcome()
+}
