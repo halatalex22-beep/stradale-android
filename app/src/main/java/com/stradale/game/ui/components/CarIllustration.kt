@@ -98,9 +98,7 @@ fun customerAvatarDrawableFor(customerName: String): Int {
 }
 
 /**
- * Displays a crisp vehicle image tailored to the exact car model.
- * White-background studio renders use [ContentScale.Fit]; full-bleed real photos
- * are cleanly framed with rounded corners and [ContentScale.Crop].
+ * Displays a crisp pure-white studio cutout matched 1-to-1 to each car model.
  */
 @Composable
 fun CarIllustration(
@@ -109,13 +107,11 @@ fun CarIllustration(
     modifier: Modifier = Modifier,
     contentDescription: String? = null
 ) {
-    val isStudio = modelId in whiteStudioCarIds
-    val shape = RoundedCornerShape(14.dp)
     Image(
         painter = painterResource(id = carDrawableFor(modelId, bodyType)),
         contentDescription = contentDescription,
-        contentScale = if (isStudio) ContentScale.Fit else ContentScale.Crop,
-        modifier = if (isStudio) modifier else modifier.clip(shape)
+        contentScale = ContentScale.Fit,
+        modifier = modifier
     )
 }
 
