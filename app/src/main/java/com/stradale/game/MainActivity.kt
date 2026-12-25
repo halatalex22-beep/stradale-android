@@ -266,19 +266,22 @@ private fun StradaleTopHud(gameState: GameState) {
                     modifier = Modifier.weight(1f),
                     label = "CAIXA",
                     value = CurrencyFormatter.formatCompactBrl(gameState.cash),
-                    valueColor = StradaleColors.AcceptGreen
+                    valueColor = StradaleColors.AcceptGreen,
+                    emoji = "💵"
                 )
                 HudStatPill(
                     modifier = Modifier.weight(1f),
                     label = "PATRIMÔNIO",
                     value = CurrencyFormatter.formatCompactBrl(patrimonio),
-                    valueColor = StradaleColors.TextPrimary
+                    valueColor = StradaleColors.TextPrimary,
+                    emoji = "📈"
                 )
                 HudStatPill(
                     modifier = Modifier.weight(0.85f),
                     label = "PISTÕES",
                     value = CurrencyFormatter.formatNumber(gameState.pistons),
-                    valueColor = Color(0xFFB45309)
+                    valueColor = Color(0xFFB45309),
+                    emoji = "⚙️"
                 )
             }
         }
@@ -290,15 +293,23 @@ private fun HudStatPill(
     modifier: Modifier = Modifier,
     label: String,
     value: String,
-    valueColor: Color
+    valueColor: Color,
+    emoji: String
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = StradaleColors.Background
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0xFFF6F8F7),
+        border = androidx.compose.foundation.BorderStroke(1.dp, StradaleColors.Divider)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = StradaleColors.TextSecondary)
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+            Text(
+                text = "$emoji $label",
+                style = MaterialTheme.typography.labelSmall,
+                color = StradaleColors.TextSecondary,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(1.dp))
             Text(
                 text = value,
                 fontWeight = FontWeight.ExtraBold,

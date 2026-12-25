@@ -330,10 +330,10 @@ private fun CatalogCarCard(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 CarIllustration(
+                    modelId = car.id,
                     bodyType = car.bodyType,
-                    accentColorHex = car.accentColorHex,
-                    width = 104.dp,
-                    height = 56.dp
+                    contentDescription = car.name,
+                    modifier = Modifier.size(width = 124.dp, height = 70.dp)
                 )
             }
 
@@ -455,10 +455,10 @@ private fun OwnedCarCard(
                     }
                 }
                 CarIllustration(
+                    modelId = model.id,
                     bodyType = model.bodyType,
-                    accentColorHex = model.accentColorHex,
-                    width = 104.dp,
-                    height = 56.dp
+                    contentDescription = model.name,
+                    modifier = Modifier.size(width = 124.dp, height = 70.dp)
                 )
             }
 

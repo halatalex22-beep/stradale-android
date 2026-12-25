@@ -117,9 +117,9 @@ object StradaleEngine {
         val maxWilling = ((baseOffer * (1.28 + random.nextDouble() * 0.14)) / 500.0).roundToLong() * 500L
 
         val (marginTitle, marginSubtitle) = when {
-            marketFactor >= 1.07 -> "Acima do mercado" to "Boa margem potencial"
-            marketFactor >= 1.00 -> "Na média FIPE" to "Negociação equilibrada"
-            else -> "Oferta apertada" to "Exige boa contra-proposta"
+            marketFactor >= 1.07 -> "Acima FIPE" to "Boa margem"
+            marketFactor >= 1.00 -> "Preço justo" to "Equilibrado"
+            else -> "Oferta baixa" to "Contra-proposta"
         }
 
         val riskRoll = random.nextDouble()

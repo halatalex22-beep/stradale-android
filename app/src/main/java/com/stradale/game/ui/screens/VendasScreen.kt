@@ -10,8 +10,10 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,7 +32,6 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Search
@@ -65,7 +66,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -80,6 +83,7 @@ import com.stradale.game.model.CustomerOffer
 import com.stradale.game.model.GameState
 import com.stradale.game.model.OwnedCar
 import com.stradale.game.ui.components.CarIllustration
+import com.stradale.game.ui.components.CustomerAvatar
 import com.stradale.game.ui.theme.StradaleColors
 import com.stradale.game.util.CurrencyFormatter
 import kotlinx.coroutines.launch
@@ -101,9 +105,16 @@ fun VendasScreen(
     onJumpToMarket: (String) -> Unit,
     onSubmitProposal: (CustomerOffer, OwnedCar, Long, Boolean, Boolean) -> Unit
 ) {
+    val haptics = LocalHapticFeedback.current
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(StradaleColors.Background, Color(0xFFE9EEEC))
+                )
+            )
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -112,7 +123,7 @@ fun VendasScreen(
             onClick = onOpenTrophyRoad
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         Box(
             modifier = Modifier
@@ -126,60 +137,76 @@ fun VendasScreen(
                         customer = currentCustomer,
                         gameState = gameState,
                         canUndo = canUndo,
-                        onAccept = onAcceptCustomer,
-                        onReject = onRejectCustomer,
+                        onAccept = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onAcceptCustomer()
+                        },
+                        onReject = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onRejectCustomer()
+                        },
                         onUndo = onUndoCustomer
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // Quick Action Buttons (accessibility & one-hand play alongside swipe)
+        // Action Buttons
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedButton(
-                onClick = onRejectCustomer,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onRejectCustomer()
+                },
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.5.dp, StradaleColors.RejectRed.copy(alpha = 0.6f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = StradaleColors.RejectRed)
+                    .height(52.dp),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.5.dp, StradaleColors.RejectRed.copy(alpha = 0.55f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = Color.White,
+                    contentColor = StradaleColors.RejectRed
+                )
             ) {
-                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(19.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Dispensar", fontWeight = FontWeight.Bold)
+                Text("Dispensar", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
 
             Button(
-                onClick = onAcceptCustomer,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onAcceptCustomer()
+                },
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp),
-                shape = RoundedCornerShape(14.dp),
+                    .height(52.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = StradaleColors.RacingGreen,
                     contentColor = Color.White
-                )
+                ),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp)
             ) {
-                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(19.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Negociar", fontWeight = FontWeight.Bold)
+                Text("Negociar", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         }
 
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "← DISPENSAR  ·  ARRASTE  ·  ACEITAR →",
+            text = "← DISPENSAR  ·  ARRASTE O CARD  ·  ACEITAR →",
             style = MaterialTheme.typography.labelSmall,
-            color = StradaleColors.TextSecondary
+            color = StradaleColors.TextSecondary.copy(alpha = 0.85f)
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(2.dp))
     }
 
     if (negotiatingCustomer != null) {
@@ -208,7 +235,7 @@ private fun Challenge50Banner(
             .clickable(onClick = onClick),
         color = StradaleColors.DeepEmerald,
         shape = RoundedCornerShape(16.dp),
-        shadowElevation = 3.dp
+        shadowElevation = 4.dp
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(
@@ -223,21 +250,27 @@ private fun Challenge50Banner(
                         tint = StradaleColors.LimeNeon,
                         modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(7.dp))
                     Text(
                         text = "Desafio de 50 vendas",
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White
                     )
                 }
-                Text(
-                    text = "$capped/50 ↗",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = StradaleColors.MintAccent
-                )
+                Surface(
+                    shape = RoundedCornerShape(99.dp),
+                    color = Color.White.copy(alpha = 0.10f)
+                ) {
+                    Text(
+                        text = "$capped/50 ↗",
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = StradaleColors.MintAccent
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(9.dp))
 
             Box(
                 modifier = Modifier
@@ -248,7 +281,7 @@ private fun Challenge50Banner(
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(progress.coerceAtLeast(0.03f))
+                        .fillMaxWidth(progress.coerceAtLeast(0.04f))
                         .height(7.dp)
                         .clip(RoundedCornerShape(99.dp))
                         .background(
@@ -273,106 +306,126 @@ private fun SwipeableCustomerCard(
 ) {
     val scope = rememberCoroutineScope()
     val offsetX = remember { Animatable(0f) }
-    val swipeThreshold = 230f
+    val swipeThreshold = 210f
 
     val requestedModel = CarCatalog.findById(customer.requestedModelId)
     val matchingCount = gameState.ownedCars.count { !it.inCollection && it.modelId == customer.requestedModelId }
 
-    val rotationDeg = (offsetX.value / 28f).coerceIn(-14f, 14f)
+    val rotationDeg = (offsetX.value / 28f).coerceIn(-13f, 13f)
     val rejectAlpha = ((-offsetX.value) / swipeThreshold).coerceIn(0f, 1f)
     val acceptAlpha = (offsetX.value / swipeThreshold).coerceIn(0f, 1f)
 
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .offset { IntOffset(offsetX.value.roundToInt(), (abs(offsetX.value) * 0.06f).roundToInt()) }
-            .rotate(rotationDeg)
-            .pointerInput(customer.id) {
-                detectDragGestures(
-                    onDragEnd = {
-                        scope.launch {
-                            when {
-                                offsetX.value > swipeThreshold -> {
-                                    offsetX.animateTo(900f, spring())
-                                    onAccept()
-                                    offsetX.snapTo(0f)
-                                }
-                                offsetX.value < -swipeThreshold -> {
-                                    offsetX.animateTo(-900f, spring())
-                                    onReject()
-                                    offsetX.snapTo(0f)
-                                }
-                                else -> {
-                                    offsetX.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 450f))
-                                }
-                            }
-                        }
-                    },
-                    onDragCancel = {
-                        scope.launch { offsetX.animateTo(0f, spring()) }
-                    },
-                    onDrag = { change, dragAmount ->
-                        change.consume()
-                        scope.launch {
-                            offsetX.snapTo(offsetX.value + dragAmount.x)
-                        }
-                    }
-                )
-            }
+            .fillMaxSize()
+            .padding(vertical = 2.dp),
+        contentAlignment = Alignment.Center
     ) {
-        // Subtle stacked shadow card behind
+        // Subtle deck card behind for real card-stack feel
         Card(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp)
+                .fillMaxSize()
+                .padding(horizontal = 14.dp, vertical = 6.dp)
                 .offset(y = 10.dp),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE2E7E4)),
+            shape = RoundedCornerShape(26.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFDCE3E0)),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-        ) {
-            Spacer(modifier = Modifier.height(340.dp))
-        }
+        ) {}
 
-        // Main customer swipe card
+        // Main interactive customer card
         Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(2.dp, StradaleColors.EmeraldBorder),
-            colors = CardDefaults.cardColors(containerColor = StradaleColors.CardSurface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .offset { IntOffset(offsetX.value.roundToInt(), (abs(offsetX.value) * 0.05f).roundToInt()) }
+                .rotate(rotationDeg)
+                .pointerInput(customer.id) {
+                    detectDragGestures(
+                        onDragEnd = {
+                            scope.launch {
+                                when {
+                                    offsetX.value > swipeThreshold -> {
+                                        offsetX.animateTo(950f, spring())
+                                        onAccept()
+                                        offsetX.snapTo(0f)
+                                    }
+                                    offsetX.value < -swipeThreshold -> {
+                                        offsetX.animateTo(-950f, spring())
+                                        onReject()
+                                        offsetX.snapTo(0f)
+                                    }
+                                    else -> {
+                                        offsetX.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 460f))
+                                    }
+                                }
+                            }
+                        },
+                        onDragCancel = {
+                            scope.launch { offsetX.animateTo(0f, spring()) }
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            scope.launch {
+                                offsetX.snapTo(offsetX.value + dragAmount.x)
+                            }
+                        }
+                    )
+                },
+            shape = RoundedCornerShape(26.dp),
+            border = BorderStroke(
+                width = 2.dp,
+                color = when {
+                    acceptAlpha > 0.25f -> StradaleColors.AcceptGreen
+                    rejectAlpha > 0.25f -> StradaleColors.RejectRed
+                    else -> StradaleColors.EmeraldBorder
+                }
+            ),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFF3F6F4)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    // Header: Avatar + Name + Undo button
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // 1. Customer Header with 3D Portrait + Undo button
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(customer.avatarColorHex)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = customer.initials,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 18.sp
-                                )
-                            }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            CustomerAvatar(
+                                customerName = customer.name,
+                                accentColorHex = customer.avatarColorHex,
+                                size = 54.dp
+                            )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (customer.isSpecialVip) {
+                                    Surface(
+                                        shape = RoundedCornerShape(99.dp),
+                                        color = Color(0xFFFEF3C7)
+                                    ) {
+                                        Text(
+                                            text = "CLIENTE VIP · +3 🏆",
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFFB45309)
+                                        )
+                                    }
+                                } else {
                                     Text(
-                                        text = if (customer.isSpecialVip) "CLIENTE VIP · +3 🏆" else "CLIENTE",
+                                        text = "CLIENTE INTERESSADO",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (customer.isSpecialVip) Color(0xFFB45309) else StradaleColors.TextSecondary
+                                        color = StradaleColors.TextSecondary
                                     )
                                 }
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = customer.name,
                                     style = MaterialTheme.typography.headlineMedium,
@@ -386,14 +439,14 @@ private fun SwipeableCustomerCard(
                         // Undo button ("Voltar")
                         Surface(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(14.dp))
                                 .clickable(enabled = canUndo && gameState.undoCount > 0, onClick = onUndo),
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (canUndo && gameState.undoCount > 0) Color.White else Color(0xFFE2E8F0),
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (canUndo && gameState.undoCount > 0) Color.White else Color(0xFFE5EAE8),
                             border = BorderStroke(1.dp, StradaleColors.Divider)
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -419,94 +472,152 @@ private fun SwipeableCustomerCard(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Inner White Vehicle Request Card
+                    // 2. Hero Showroom Car Stage (fills middle space cleanly!)
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(vertical = 12.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = Color.White,
-                        shadowElevation = 1.dp
+                        border = BorderStroke(1.dp, Color(0xFFE6ECE9)),
+                        shadowElevation = 2.dp
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = "OBRIGATÓRIO PARA NEGOCIAR",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = StradaleColors.TextSecondary
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Default.DirectionsCar,
-                                            contentDescription = null,
-                                            tint = StradaleColors.RacingGreen,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "OBRIGATÓRIO PARA NEGOCIAR",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = StradaleColors.TextSecondary
+                                )
+                                if (requestedModel != null) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = Color(requestedModel.rarity.badgeBgHex)
+                                    ) {
                                         Text(
-                                            text = customer.requestedModelName,
-                                            style = MaterialTheme.typography.titleLarge,
-                                            color = StradaleColors.TextPrimary
+                                            text = requestedModel.rarity.label.uppercase(),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            color = Color(requestedModel.rarity.colorHex),
+                                            style = MaterialTheme.typography.labelSmall
                                         )
                                     }
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                }
+                            }
+
+                            // Studio Car Hero Image
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .padding(vertical = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CarIllustration(
+                                    modelId = customer.requestedModelId,
+                                    bodyType = requestedModel?.bodyType ?: BodyType.SEDA,
+                                    contentDescription = customer.requestedModelName,
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.92f)
+                                        .fillMaxHeight()
+                                )
+                            }
+
+                            // Model Name + Specs + Offer Pill
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Oferta inicial: ${CurrencyFormatter.formatCompactBrl(customer.baseOfferPrice)}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = StradaleColors.RacingGreen
+                                        text = customer.requestedModelName,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = StradaleColors.TextPrimary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     if (requestedModel != null) {
+                                        Spacer(modifier = Modifier.height(2.dp))
                                         Text(
-                                            text = "${requestedModel.year} · ${requestedModel.horsepower} cv · ${requestedModel.rarity.label}",
+                                            text = "${requestedModel.year} · ${requestedModel.horsepower} cv · ${requestedModel.bodyType.label}",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = StradaleColors.TextSecondary
                                         )
                                     }
                                 }
+
                                 Spacer(modifier = Modifier.width(8.dp))
-                                CarIllustration(
-                                    bodyType = requestedModel?.bodyType ?: BodyType.SEDA,
-                                    accentColorHex = requestedModel?.accentColorHex ?: 0xFF1E3A5F,
-                                    width = 112.dp,
-                                    height = 60.dp
-                                )
+
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFFECFDF5),
+                                    border = BorderStroke(1.dp, StradaleColors.MintAccent.copy(alpha = 0.6f))
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        horizontalAlignment = Alignment.End
+                                    ) {
+                                        Text(
+                                            text = "OFERTA INICIAL",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = StradaleColors.RacingGreen
+                                        )
+                                        Text(
+                                            text = CurrencyFormatter.formatCompactBrl(customer.baseOfferPrice),
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = StradaleColors.RacingGreen
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Bottom 3 Indicator Pills (matching Stradale screenshot!)
+                    // 3. Equal-Height Indicator Row (no truncation, aligned heights)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         IndicatorTile(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             icon = Icons.AutoMirrored.Filled.TrendingUp,
                             title = customer.marketMarginTitle,
                             subtitle = customer.marketMarginSubtitle,
                             tint = StradaleColors.RacingGreen
                         )
                         IndicatorTile(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             icon = Icons.Default.Shield,
                             title = customer.trustTitle,
-                            subtitle = "${customer.defaultRiskPercent}% chance de calote",
+                            subtitle = "${customer.defaultRiskPercent}% calote",
                             tint = if (customer.defaultRiskPercent == 0) StradaleColors.AcceptGreen else Color(0xFFD97706)
                         )
                         IndicatorTile(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             icon = Icons.Default.CheckCircle,
-                            title = if (matchingCount > 0) "$matchingCount compatível" else "Sem estoque",
-                            subtitle = if (matchingCount > 0) "Atende ao pedido" else "Buscar no Mercado",
+                            title = if (matchingCount > 0) "$matchingCount em loja" else "Sem estoque",
+                            subtitle = if (matchingCount > 0) "Pronto p/ venda" else "Ver Mercado",
                             tint = if (matchingCount > 0) StradaleColors.AcceptGreen else StradaleColors.RejectRed
                         )
                     }
@@ -517,16 +628,16 @@ private fun SwipeableCustomerCard(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(top = 74.dp, start = 20.dp)
+                            .padding(top = 86.dp, start = 22.dp)
                             .rotate(-12f)
                             .border(
                                 width = 3.dp,
                                 color = StradaleColors.RejectRed.copy(alpha = rejectAlpha),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(12.dp)
                             )
                             .background(
-                                color = Color.White.copy(alpha = rejectAlpha * 0.9f),
-                                shape = RoundedCornerShape(10.dp)
+                                color = Color.White.copy(alpha = rejectAlpha * 0.94f),
+                                shape = RoundedCornerShape(12.dp)
                             )
                             .padding(horizontal = 14.dp, vertical = 6.dp)
                     ) {
@@ -545,16 +656,16 @@ private fun SwipeableCustomerCard(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(top = 74.dp, end = 20.dp)
+                            .padding(top = 86.dp, end = 22.dp)
                             .rotate(12f)
                             .border(
                                 width = 3.dp,
                                 color = StradaleColors.AcceptGreen.copy(alpha = acceptAlpha),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(12.dp)
                             )
                             .background(
-                                color = Color.White.copy(alpha = acceptAlpha * 0.9f),
-                                shape = RoundedCornerShape(10.dp)
+                                color = Color.White.copy(alpha = acceptAlpha * 0.94f),
+                                shape = RoundedCornerShape(12.dp)
                             )
                             .padding(horizontal = 14.dp, vertical = 6.dp)
                     ) {
@@ -583,15 +694,19 @@ private fun IndicatorTile(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        color = Color.White
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE6ECE9))
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = tint,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(13.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
@@ -603,13 +718,13 @@ private fun IndicatorTile(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(modifier = Modifier.height(3.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 fontSize = 10.sp,
                 lineHeight = 13.sp,
                 color = StradaleColors.TextSecondary,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -653,9 +768,9 @@ private fun NegotiationDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(26.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -667,17 +782,25 @@ private fun NegotiationDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "NEGOCIAÇÃO",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = StradaleColors.RacingGreen
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CustomerAvatar(
+                            customerName = customer.name,
+                            accentColorHex = customer.avatarColorHex,
+                            size = 42.dp
                         )
-                        Text(
-                            text = customer.name,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = StradaleColors.TextPrimary
-                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = "NEGOCIAÇÃO",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = StradaleColors.RacingGreen
+                            )
+                            Text(
+                                text = customer.name,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = StradaleColors.TextPrimary
+                            )
+                        }
                     }
                     Surface(
                         modifier = Modifier
@@ -727,14 +850,14 @@ private fun NegotiationDialog(
                         }
                     }
                 } else {
-                    // Vehicle Summary Card
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = StradaleColors.CardSurface
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, StradaleColors.Divider)
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -746,19 +869,20 @@ private fun NegotiationDialog(
                                 Text(
                                     text = model?.name ?: customer.requestedModelName,
                                     style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
                                     color = StradaleColors.TextPrimary
                                 )
                                 Text(
                                     text = "Custo: ${CurrencyFormatter.formatCompactBrl(selectedCar.purchasePrice)} · Oferta: ${CurrencyFormatter.formatCompactBrl(customer.baseOfferPrice)}",
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
                                     color = StradaleColors.TextSecondary
                                 )
                             }
+                            Spacer(modifier = Modifier.width(8.dp))
                             CarIllustration(
+                                modelId = customer.requestedModelId,
                                 bodyType = model?.bodyType ?: BodyType.SEDA,
-                                accentColorHex = model?.accentColorHex ?: 0xFF1E3A5F,
-                                width = 92.dp,
-                                height = 50.dp
+                                modifier = Modifier.size(width = 108.dp, height = 60.dp)
                             )
                         }
                     }
@@ -771,7 +895,6 @@ private fun NegotiationDialog(
                         useSuperLucro = useSuperLucro && gameState.superLucroCount > 0
                     )
 
-                    // Price Slider
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -801,7 +924,6 @@ private fun NegotiationDialog(
                         )
                     )
 
-                    // Chance & Profit Pills
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -845,7 +967,6 @@ private fun NegotiationDialog(
                     HorizontalDivider(color = StradaleColors.Divider)
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Boost Toggle: IPVA Pago
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -878,7 +999,6 @@ private fun NegotiationDialog(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Boost Toggle: Super Lucro
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -949,7 +1069,7 @@ fun OnboardingDialog(
             shape = RoundedCornerShape(26.dp),
             colors = CardDefaults.cardColors(containerColor = StradaleColors.DeepEmerald)
         ) {
-            Column(modifier = Modifier.padding(24.dp)) {
+            Column(modifier = Modifier.padding(22.dp)) {
                 Surface(
                     shape = RoundedCornerShape(99.dp),
                     color = StradaleColors.LimeNeon.copy(alpha = 0.16f)
@@ -962,6 +1082,24 @@ fun OnboardingDialog(
                     )
                 }
 
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(126.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(8.dp)) {
+                        CarIllustration(
+                            modelId = "koenigsegg_jesko_attack",
+                            bodyType = BodyType.HIPERCARRO,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
@@ -969,14 +1107,14 @@ fun OnboardingDialog(
                     style = MaterialTheme.typography.headlineLarge,
                     color = Color.White
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Compre, revenda e negocie com clientes até chegar ao topo do ranking e montar a coleção mais exclusiva do Brasil.",
+                    text = "Compre, revenda e negocie com clientes até chegar ao topo do ranking e montar a coleção mais exclusiva.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.78f)
+                    color = Color.White.copy(alpha = 0.80f)
                 )
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -995,7 +1133,7 @@ fun OnboardingDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 Button(
                     onClick = onStart,
