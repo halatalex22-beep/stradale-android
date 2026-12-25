@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -33,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Storefront
@@ -65,6 +67,7 @@ import com.stradale.game.model.GameState
 import com.stradale.game.ui.AppTab
 import com.stradale.game.ui.FeedbackBanner
 import com.stradale.game.ui.StradaleViewModel
+import com.stradale.game.ui.components.CarPurchasedDialog
 import com.stradale.game.ui.components.GreenVerifiedBadge
 import com.stradale.game.ui.components.PlayerAvatar
 import com.stradale.game.ui.screens.ChatHubDialog
@@ -157,7 +160,10 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
             topBar = {
                 StradaleTopHud(
                     gameState = uiState.gameState,
+                    unreadChatCount = unreadChats,
+                    openChatCount = openChats,
                     onProfileClick = viewModel::replayOnboarding,
+                    onChatClick = { viewModel.openChatHub(null) },
                     onRankClick = {
                         viewModel.openTrophyRoad(false)
                         viewModel.selectTab(AppTab.RANKING)
@@ -186,8 +192,6 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                         negotiatingCustomer = uiState.negotiatingCustomer,
                         saleResultOverlay = uiState.saleResultOverlay,
                         canUndo = uiState.dismissedHistory.isNotEmpty(),
-                        unreadChatCount = unreadChats,
-                        openChatCount = openChats,
                         onAcceptCustomer = viewModel::acceptCurrentCustomer,
                         onRejectCustomer = viewModel::rejectCurrentCustomer,
                         onUndoCustomer = viewModel::undoLastDismissedCustomer,
@@ -195,7 +199,6 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                             viewModel.openTrophyRoad(true)
                             viewModel.selectTab(AppTab.RANKING)
                         },
-                        onOpenChatHub = { viewModel.openChatHub(null) },
                         onOpenChatById = { viewModel.openChatHub(it) },
                         onCloseNegotiation = viewModel::closeNegotiation,
                         onDismissSaleResult = viewModel::dismissSaleResult,
@@ -264,6 +267,14 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
             }
         }
 
+        if (uiState.purchaseResultOverlay != null) {
+            CarPurchasedDialog(
+                purchase = uiState.purchaseResultOverlay!!,
+                onDismiss = viewModel::dismissPurchaseResult,
+                onGoToVendas = viewModel::dismissPurchaseAndGoToVendas
+            )
+        }
+
         if (uiState.showChatHub) {
             ChatHubDialog(
                 gameState = uiState.gameState,
@@ -282,7 +293,10 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
 @Composable
 private fun StradaleTopHud(
     gameState: GameState,
+    unreadChatCount: Int,
+    openChatCount: Int,
     onProfileClick: () -> Unit,
+    onChatClick: () -> Unit,
     onRankClick: () -> Unit
 ) {
     val patrimonio = StradaleEngine.calculatePatrimonio(gameState)
@@ -303,7 +317,7 @@ private fun StradaleTopHud(
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Player Photo + Brand/Store Name + Ranking pill
+            // Player Photo + Brand/Store Name + Chat icon + Ranking pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -349,30 +363,75 @@ private fun StradaleTopHud(
                     }
                 }
 
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .clickable(onClick = onRankClick),
-                    shape = RoundedCornerShape(99.dp),
-                    color = Color.White.copy(alpha = 0.11f),
-                    border = BorderStroke(1.dp, StradaleColors.LimeNeon.copy(alpha = 0.45f))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    // Sleek Header Chat Icon Button with live badge
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        Surface(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onChatClick),
+                            shape = CircleShape,
+                            color = if (unreadChatCount > 0) StradaleColors.LimeNeon.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.11f),
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (unreadChatCount > 0) StradaleColors.LimeNeon else Color.White.copy(alpha = 0.22f)
+                            )
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Forum,
+                                    contentDescription = "Chat de Negociação",
+                                    tint = if (unreadChatCount > 0) StradaleColors.LimeNeon else Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        if (unreadChatCount > 0 || openChatCount > 0) {
+                            Surface(
+                                modifier = Modifier.offset(x = 4.dp, y = (-3).dp),
+                                shape = CircleShape,
+                                color = if (unreadChatCount > 0) StradaleColors.LimeNeon else StradaleColors.MintAccent
+                            ) {
+                                Text(
+                                    text = "${if (unreadChatCount > 0) unreadChatCount else openChatCount}",
+                                    modifier = Modifier.padding(horizontal = 4.5.dp, vertical = 0.5.dp),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = StradaleColors.DeepEmerald
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .clickable(onClick = onRankClick),
+                        shape = RoundedCornerShape(99.dp),
+                        color = Color.White.copy(alpha = 0.11f),
+                        border = BorderStroke(1.dp, StradaleColors.LimeNeon.copy(alpha = 0.45f))
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_stradale_trophy),
-                            contentDescription = "Ranking",
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = "Nv $level · #$rank",
-                            color = StradaleColors.LimeNeon,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_stradale_trophy),
+                                contentDescription = "Ranking",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Nv $level · #$rank",
+                                color = StradaleColors.LimeNeon,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
                     }
                 }
             }

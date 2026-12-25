@@ -42,6 +42,7 @@ data class StradaleUiState(
     val dismissedHistory: List<CustomerOffer> = emptyList(),
     val negotiatingCustomer: CustomerOffer? = null,
     val saleResultOverlay: SaleResultOverlay? = null,
+    val purchaseResultOverlay: PurchaseResultOverlay? = null,
     val showChatHub: Boolean = false,
     val selectedChatId: String? = null,
     val typingChatId: String? = null,
@@ -54,6 +55,19 @@ data class StradaleUiState(
     val downloadProgress: Float = 0f,
     val downloadedApkPath: String? = null,
     val feedbackBanner: FeedbackBanner? = null
+)
+
+data class PurchaseResultOverlay(
+    val carModelId: String,
+    val carName: String,
+    val year: Int,
+    val horsepower: Int,
+    val bodyType: com.stradale.game.model.BodyType,
+    val rarity: com.stradale.game.model.CarRarity,
+    val purchasePrice: Long,
+    val unitsInStore: Int,
+    val newCash: Long,
+    val newPatrimonio: Long
 )
 
 sealed class SaleResultOverlay {
@@ -349,7 +363,36 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
             return
         }
         persistAndUpdate(updated)
-        showFeedback("${model.name} adicionado ao seu estoque!", true)
+        val units = updated.ownedCars.count { !it.inCollection && it.modelId == model.id }
+        _uiState.update {
+            it.copy(
+                purchaseResultOverlay = PurchaseResultOverlay(
+                    carModelId = model.id,
+                    carName = model.name,
+                    year = model.year,
+                    horsepower = model.horsepower,
+                    bodyType = model.bodyType,
+                    rarity = model.rarity,
+                    purchasePrice = model.fipePrice,
+                    unitsInStore = units,
+                    newCash = updated.cash,
+                    newPatrimonio = StradaleEngine.calculatePatrimonio(updated)
+                )
+            )
+        }
+    }
+
+    fun dismissPurchaseResult() {
+        _uiState.update { it.copy(purchaseResultOverlay = null) }
+    }
+
+    fun dismissPurchaseAndGoToVendas() {
+        _uiState.update {
+            it.copy(
+                purchaseResultOverlay = null,
+                selectedTab = AppTab.VENDAS
+            )
+        }
     }
 
     fun quickSellCar(ownedCarId: String) {

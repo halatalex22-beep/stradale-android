@@ -102,13 +102,10 @@ fun VendasScreen(
     negotiatingCustomer: CustomerOffer?,
     saleResultOverlay: SaleResultOverlay?,
     canUndo: Boolean,
-    unreadChatCount: Int,
-    openChatCount: Int,
     onAcceptCustomer: () -> Unit,
     onRejectCustomer: () -> Unit,
     onUndoCustomer: () -> Unit,
     onOpenTrophyRoad: () -> Unit,
-    onOpenChatHub: () -> Unit,
     onOpenChatById: (String) -> Unit,
     onCloseNegotiation: () -> Unit,
     onDismissSaleResult: () -> Unit,
@@ -128,26 +125,10 @@ fun VendasScreen(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(modifier = Modifier.weight(1f)) {
-                Challenge50Banner(
-                    totalSales = gameState.totalSales,
-                    onClick = onOpenTrophyRoad
-                )
-            }
-            ChatHubQuickButton(
-                unreadCount = unreadChatCount,
-                openCount = openChatCount,
-                onClick = onOpenChatHub,
-                modifier = Modifier.fillMaxHeight()
-            )
-        }
+        Challenge50Banner(
+            totalSales = gameState.totalSales,
+            onClick = onOpenTrophyRoad
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -251,68 +232,6 @@ fun VendasScreen(
             onDismiss = onDismissSaleResult,
             onOpenChat = onOpenChatById
         )
-    }
-}
-
-@Composable
-private fun ChatHubQuickButton(
-    unreadCount: Int,
-    openCount: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        color = StradaleColors.DeepEmerald,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(
-            width = if (unreadCount > 0) 1.5.dp else 1.dp,
-            color = if (unreadCount > 0) StradaleColors.LimeNeon else Color.White.copy(alpha = 0.14f)
-        ),
-        shadowElevation = 4.dp
-    ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Box(contentAlignment = Alignment.TopEnd) {
-                    Icon(
-                        imageVector = Icons.Rounded.ChatBubbleOutline,
-                        contentDescription = "Chat de Negociação",
-                        tint = if (unreadCount > 0) StradaleColors.LimeNeon else Color.White,
-                        modifier = Modifier.size(21.dp)
-                    )
-                    if (unreadCount > 0 || openCount > 0) {
-                        Surface(
-                            modifier = Modifier.offset(x = 7.dp, y = (-5).dp),
-                            shape = CircleShape,
-                            color = if (unreadCount > 0) StradaleColors.LimeNeon else StradaleColors.MintAccent
-                        ) {
-                            Text(
-                                text = "${if (unreadCount > 0) unreadCount else openCount}",
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Black,
-                                color = StradaleColors.DeepEmerald
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Chat",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (unreadCount > 0) StradaleColors.LimeNeon else Color.White.copy(alpha = 0.88f)
-                )
-            }
-        }
     }
 }
 
