@@ -324,15 +324,11 @@ fun StartScreen(
                                 contentColor = StradaleColors.TextPrimary
                             )
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF4285F4)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("G", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp)
-                            }
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_google_logo),
+                                contentDescription = "Google",
+                                modifier = Modifier.size(20.dp)
+                            )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = "Conectar ao Google (+R$ 100 mil)",
