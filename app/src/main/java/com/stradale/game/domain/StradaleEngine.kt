@@ -3,6 +3,7 @@ package com.stradale.game.domain
 import com.stradale.game.data.CarCatalog
 import com.stradale.game.model.BoostType
 import com.stradale.game.model.CarModel
+import com.stradale.game.model.CarRarity
 import com.stradale.game.model.CustomerOffer
 import com.stradale.game.model.GameState
 import com.stradale.game.model.LeaderboardEntry
