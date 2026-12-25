@@ -1,0 +1,27 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="28"
+    android:viewportHeight="28">
+    <!-- Bag handle -->
+    <path
+        android:strokeColor="#047857"
+        android:strokeWidth="2.2"
+        android:fillColor="#00000000"
+        android:pathData="M10.0,10.0 L10.0,7.8 C10.0,5.6 11.8,4.0 14.0,4.0 C16.2,4.0 18.0,5.6 18.0,7.8 L18.0,10.0" />
+    <!-- Dark emerald boutique shopping bag -->
+    <path
+        android:fillColor="#065F46"
+        android:pathData="M6.4,9.5 L21.6,9.5 L22.8,22.4 C22.9,23.5 22.0,24.4 20.9,24.4 L7.1,24.4 C6.0,24.4 5.1,23.5 5.2,22.4 Z" />
+    <!-- Front bright highlight panel -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M7.6,10.8 L20.4,10.8 L21.3,22.2 C21.4,22.8 20.9,23.2 20.3,23.2 L7.7,23.2 C7.1,23.2 6.6,22.8 6.7,22.2 Z" />
+    <!-- Emblem mark on bag -->
+    <path
+        android:fillColor="#D9F94E"
+        android:pathData="M14.0,14.2 A2.6,2.6 0 1,0 14.0,19.4 A2.6,2.6 0 1,0 14.0,14.2 Z" />
+    <path
+        android:fillColor="#065F46"
+        android:pathData="M14.0,15.3 A1.5,1.5 0 1,0 14.0,18.3 A1.5,1.5 0 1,0 14.0,15.3 Z" />
+</vector>

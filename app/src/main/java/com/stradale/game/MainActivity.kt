@@ -6,11 +6,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,16 +30,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.LocalOffer
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -47,12 +40,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -222,17 +216,17 @@ private fun StradaleTopHud(
                 )
             )
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Brand + Level/Rank pill
+            // Brand + Ranking pill with custom 3D Golden Trophy
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    StradaleEmblem(modifier = Modifier.size(30.dp))
+                    StradaleEmblem(modifier = Modifier.size(32.dp))
                     Spacer(modifier = Modifier.width(9.dp))
                     Column {
                         Text(
@@ -261,14 +255,13 @@ private fun StradaleTopHud(
                     border = BorderStroke(1.dp, StradaleColors.LimeNeon.copy(alpha = 0.45f))
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.EmojiEvents,
-                            contentDescription = null,
-                            tint = StradaleColors.LimeNeon,
-                            modifier = Modifier.size(14.dp)
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_stradale_trophy),
+                            contentDescription = "Ranking",
+                            modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
@@ -283,31 +276,28 @@ private fun StradaleTopHud(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Frosted Glass Stat Cards
+            // Frosted Glass Stat Cards with Stradale's authentic left-aligned custom icons
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 GlassHudStat(
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.AccountBalanceWallet,
-                    iconTint = StradaleColors.MintAccent,
+                    iconRes = R.drawable.ic_stradale_cash,
                     label = "CAIXA",
                     value = CurrencyFormatter.formatCompactBrl(gameState.cash),
                     valueColor = StradaleColors.MintAccent
                 )
                 GlassHudStat(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.AutoMirrored.Rounded.TrendingUp,
-                    iconTint = Color(0xFF93C5FD),
+                    modifier = Modifier.weight(1.06f),
+                    iconRes = R.drawable.ic_stradale_patrimonio,
                     label = "PATRIMÔNIO",
                     value = CurrencyFormatter.formatCompactBrl(patrimonio),
                     valueColor = Color.White
                 )
                 GlassHudStat(
-                    modifier = Modifier.weight(0.85f),
-                    icon = Icons.Rounded.Settings,
-                    iconTint = StradaleColors.LimeNeon,
+                    modifier = Modifier.weight(0.88f),
+                    iconRes = R.drawable.ic_stradale_piston,
                     label = "PISTÕES",
                     value = CurrencyFormatter.formatNumber(gameState.pistons),
                     valueColor = StradaleColors.LimeNeon
@@ -354,8 +344,7 @@ private fun StradaleEmblem(modifier: Modifier = Modifier) {
 @Composable
 private fun GlassHudStat(
     modifier: Modifier = Modifier,
-    icon: ImageVector,
-    iconTint: Color,
+    @DrawableRes iconRes: Int,
     label: String,
     value: String,
     valueColor: Color
@@ -364,35 +353,37 @@ private fun GlassHudStat(
         modifier = modifier,
         shape = RoundedCornerShape(13.dp),
         color = Color.White.copy(alpha = 0.09f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.13f))
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(12.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = label,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = label,
-                    fontSize = 9.sp,
+                    fontSize = 8.5.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
+                    letterSpacing = 0.4.sp,
                     color = Color.White.copy(alpha = 0.72f),
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = value,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 12.5.sp,
+                    color = valueColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = value,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 13.5.sp,
-                color = valueColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
@@ -403,10 +394,10 @@ private fun StradaleBottomNavBar(
     onSelectTab: (AppTab) -> Unit
 ) {
     val tabs = listOf(
-        AppTab.VENDAS to Icons.Rounded.LocalOffer,
-        AppTab.MERCADO to Icons.Rounded.DirectionsCar,
-        AppTab.LOJA to Icons.Rounded.Storefront,
-        AppTab.RANKING to Icons.Rounded.EmojiEvents
+        AppTab.VENDAS to R.drawable.ic_stradale_cash,
+        AppTab.MERCADO to R.drawable.ic_stradale_car,
+        AppTab.LOJA to R.drawable.ic_stradale_store,
+        AppTab.RANKING to R.drawable.ic_stradale_trophy
     )
 
     Surface(
@@ -422,7 +413,7 @@ private fun StradaleBottomNavBar(
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            tabs.forEach { (tab, icon) ->
+            tabs.forEach { (tab, iconRes) ->
                 val selected = selectedTab == tab
                 Box(
                     modifier = Modifier
@@ -434,11 +425,12 @@ private fun StradaleBottomNavBar(
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = icon,
+                        Image(
+                            painter = painterResource(id = iconRes),
                             contentDescription = tab.label,
-                            tint = if (selected) StradaleColors.LimeNeon else StradaleColors.TextSecondary,
-                            modifier = Modifier.size(21.dp)
+                            modifier = Modifier
+                                .size(22.dp)
+                                .alpha(if (selected) 1f else 0.72f)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(

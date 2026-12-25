@@ -1,0 +1,35 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="28"
+    android:viewportHeight="28">
+    <!-- Red sports car body silhouette matching Stradale Mercado -->
+    <path
+        android:fillColor="#DC2626"
+        android:pathData="M2.5,18.2 L3.2,14.6 C3.6,13.4 4.8,12.8 6.8,12.4 L11.2,9.4 C12.5,8.6 14.2,8.4 16.5,8.6 L21.0,11.8 L24.5,12.8 C25.4,13.1 25.8,13.9 25.8,15.0 L25.6,18.2 Z" />
+    <!-- Top glossy highlight -->
+    <path
+        android:fillColor="#EF4444"
+        android:pathData="M4.2,14.4 L11.2,9.8 L16.4,9.2 L20.5,12.2 L24.8,13.6 L24.8,15.4 L4.0,15.4 Z" />
+    <!-- Tinted cockpit window -->
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M9.2,12.4 L12.0,10.0 L16.2,9.9 L19.4,12.4 Z" />
+    <!-- Headlight -->
+    <path
+        android:fillColor="#FEF08A"
+        android:pathData="M3.4,14.4 L5.4,14.2 L5.0,15.4 L3.2,15.4 Z" />
+    <!-- Wheels -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M5.5,18.0 A2.7,2.7 0 1,0 10.9,18.0 A2.7,2.7 0 1,0 5.5,18.0 Z" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M6.9,18.0 A1.3,1.3 0 1,0 9.5,18.0 A1.3,1.3 0 1,0 6.9,18.0 Z" />
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M17.5,18.0 A2.7,2.7 0 1,0 22.9,18.0 A2.7,2.7 0 1,0 17.5,18.0 Z" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M18.9,18.0 A1.3,1.3 0 1,0 21.5,18.0 A1.3,1.3 0 1,0 18.9,18.0 Z" />
+</vector>

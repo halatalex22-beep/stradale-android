@@ -340,8 +340,12 @@ fun LojaScreen(
                             contentColor = StradaleColors.LimeNeon
                         )
                     ) {
-                        Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(id = com.stradale.game.R.drawable.ic_stradale_piston),
+                            contentDescription = "Pistões",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text("${boost.pistonsCost}", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                     }
                 }
