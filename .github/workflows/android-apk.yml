@@ -48,10 +48,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          APP_VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           if gh release view v1.0.0 >/dev/null 2>&1; then
             gh release upload v1.0.0 stradale-debug.apk --clobber
+            gh release edit v1.0.0 \
+              --title "Stradale Mobile v${APP_VERSION} (APK)" \
+              --notes "Versão mais recente: **v${APP_VERSION}**.\n\nBaixe \`stradale-debug.apk\` abaixo ou atualize direto pela aba **Config** dentro do app."
           else
             gh release create v1.0.0 stradale-debug.apk \
-              --title "Stradale Mobile v1.0.0 (APK)" \
-              --notes "Baixe o arquivo \`stradale-debug.apk\` abaixo para instalar o jogo no seu celular Android."
+              --title "Stradale Mobile v${APP_VERSION} (APK)" \
+              --notes "Versão mais recente: **v${APP_VERSION}**.\n\nBaixe \`stradale-debug.apk\` abaixo para instalar o jogo no Android."
           fi

@@ -185,10 +185,15 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
 
                 AppTab.CONFIG -> ConfigScreen(
                     gameState = uiState.gameState,
+                    isCheckingUpdate = uiState.isCheckingUpdate,
+                    updateResult = uiState.updateResult,
                     onUpdateStoreName = viewModel::updateStoreName,
                     onToggleHaptics = viewModel::toggleHaptics,
                     onReplayOnboarding = viewModel::replayOnboarding,
                     onRedeemCode = viewModel::redeemCode,
+                    onCheckUpdate = viewModel::checkForAppUpdate,
+                    onGenerateBackupKey = viewModel::generateBackupKey,
+                    onRestoreBackupKey = viewModel::restoreFromBackupKey,
                     onResetProgress = viewModel::resetProgress
                 )
             }

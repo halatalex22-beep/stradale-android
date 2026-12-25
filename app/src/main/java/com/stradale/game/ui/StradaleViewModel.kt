@@ -3,6 +3,7 @@ package com.stradale.game.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.stradale.game.BuildConfig
 import com.stradale.game.data.CarCatalog
 import com.stradale.game.data.GameRepository
 import com.stradale.game.domain.StradaleEngine
@@ -12,7 +13,10 @@ import com.stradale.game.model.CustomerOffer
 import com.stradale.game.model.GameState
 import com.stradale.game.model.OwnedCar
 import com.stradale.game.model.ProposalOutcome
+import com.stradale.game.util.AppUpdateChecker
 import com.stradale.game.util.CurrencyFormatter
+import com.stradale.game.util.StradaleKeyCodec
+import com.stradale.game.util.UpdateCheckResult
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +44,8 @@ data class StradaleUiState(
     val saleResultOverlay: SaleResultOverlay? = null,
     val marketSearchQuery: String = "",
     val showTrophyRoadSheet: Boolean = false,
+    val isCheckingUpdate: Boolean = false,
+    val updateResult: UpdateCheckResult? = null,
     val feedbackBanner: FeedbackBanner? = null
 )
 
@@ -408,6 +414,46 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
             else -> "Código resgatado! +1.000 Pistões e +10× Voltar!"
         }
         showFeedback(rewardMsg, true)
+    }
+
+    fun checkForAppUpdate() {
+        if (_uiState.value.isCheckingUpdate) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCheckingUpdate = true, updateResult = null) }
+            val result = AppUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
+            _uiState.update { it.copy(isCheckingUpdate = false, updateResult = result) }
+            when (result) {
+                is UpdateCheckResult.UpdateAvailable ->
+                    showFeedback("Nova versão v${result.latestVersion} disponível!", true)
+                is UpdateCheckResult.UpToDate ->
+                    showFeedback("Você já está na versão mais recente (v${result.currentVersion}).", true)
+                is UpdateCheckResult.Error ->
+                    showFeedback(result.message, false)
+            }
+        }
+    }
+
+    fun generateBackupKey(): String {
+        val key = StradaleKeyCodec.encode(_uiState.value.gameState)
+        showFeedback("Chave de backup copiada! Guarde em local seguro.", true)
+        return key
+    }
+
+    fun restoreFromBackupKey(rawKey: String) {
+        val decoded = StradaleKeyCodec.decode(rawKey)
+        if (decoded == null) {
+            showFeedback("Chave inválida ou incompleta. Verifique se copiou tudo.", false)
+            return
+        }
+        persistAndUpdate(decoded)
+        _uiState.update {
+            it.copy(
+                currentCustomer = StradaleEngine.generateCustomer(decoded),
+                negotiatingCustomer = null,
+                saleResultOverlay = null
+            )
+        }
+        showFeedback("Dados restaurados com sucesso! Bem-vindo de volta à ${decoded.playerStoreName}.", true)
     }
 
     fun resetProgress() {

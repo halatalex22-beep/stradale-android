@@ -1,5 +1,7 @@
 package com.stradale.game.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,16 +24,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,26 +62,40 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.stradale.game.BuildConfig
 import com.stradale.game.domain.StradaleEngine
 import com.stradale.game.model.GameState
 import com.stradale.game.ui.theme.StradaleColors
 import com.stradale.game.util.CurrencyFormatter
+import com.stradale.game.util.UpdateCheckResult
 
 @Composable
 fun ConfigScreen(
     gameState: GameState,
+    isCheckingUpdate: Boolean,
+    updateResult: UpdateCheckResult?,
     onUpdateStoreName: (String) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
     onReplayOnboarding: () -> Unit,
     onRedeemCode: (String) -> Unit,
+    onCheckUpdate: () -> Unit,
+    onGenerateBackupKey: () -> String,
+    onRestoreBackupKey: (String) -> Unit,
     onResetProgress: () -> Unit
 ) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+
     var showRenameDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var codeInput by remember { mutableStateOf("") }
+    var backupKeyInput by remember { mutableStateOf("") }
 
     val level = StradaleEngine.calculatePlayerLevel(gameState.totalSales)
     val rank = StradaleEngine.playerRank(gameState)
@@ -142,7 +164,210 @@ fun ConfigScreen(
             }
         }
 
-        // 2. Resgatar Códigos Promocionais
+        // 2. Atualizações do App (direto do GitHub Releases)
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color(0xFFE4EAE7))
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SettingsIconBadge(Icons.Rounded.SystemUpdate, StradaleColors.RacingGreen)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Atualizações do App",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = StradaleColors.TextPrimary
+                            )
+                            Text(
+                                text = "Versão instalada: v${BuildConfig.VERSION_NAME}",
+                                fontSize = 12.sp,
+                                color = StradaleColors.TextSecondary
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    when (updateResult) {
+                        is UpdateCheckResult.UpdateAvailable -> {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFECFDF5),
+                                border = BorderStroke(1.dp, StradaleColors.MintAccent)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        text = "Nova versão v${updateResult.latestVersion} disponível!",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.sp,
+                                        color = StradaleColors.DeepEmerald
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Button(
+                                        onClick = {
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(updateResult.downloadUrl))
+                                            context.startActivity(intent)
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = StradaleColors.DeepEmerald,
+                                            contentColor = StradaleColors.LimeNeon
+                                        )
+                                    ) {
+                                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Baixar atualização (APK)", fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                            }
+                        }
+                        is UpdateCheckResult.UpToDate -> {
+                            Text(
+                                text = "✓ Você já está na versão mais recente (v${updateResult.currentVersion}).",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = StradaleColors.AcceptGreen
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+                        is UpdateCheckResult.Error -> {
+                            Text(
+                                text = updateResult.message,
+                                fontSize = 12.sp,
+                                color = StradaleColors.RejectRed
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+                        null -> Unit
+                    }
+
+                    if (updateResult !is UpdateCheckResult.UpdateAvailable) {
+                        Button(
+                            onClick = onCheckUpdate,
+                            enabled = !isCheckingUpdate,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = StradaleColors.RacingGreen)
+                        ) {
+                            if (isCheckingUpdate) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Verificando no GitHub...", fontWeight = FontWeight.Bold)
+                            } else {
+                                Text("Verificar atualização", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Chave de Backup (Stradale Key) — Nunca perder dados!
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color(0xFFE4EAE7))
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SettingsIconBadge(Icons.Rounded.Key, Color(0xFFB45309))
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = "Chave de Backup (Stradale Key)",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = StradaleColors.TextPrimary
+                            )
+                            Text(
+                                text = "Salve sua chave para nunca perder carros, caixa e progresso",
+                                fontSize = 11.5.sp,
+                                color = StradaleColors.TextSecondary
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        onClick = {
+                            val key = onGenerateBackupKey()
+                            clipboard.setText(AnnotatedString(key))
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = StradaleColors.DeepEmerald,
+                            contentColor = StradaleColors.LimeNeon
+                        )
+                    ) {
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Gerar e copiar minha Chave", fontWeight = FontWeight.ExtraBold)
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider(color = StradaleColors.Divider)
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = "Restaurar progresso com uma chave salva:",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = StradaleColors.TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = backupKeyInput,
+                        onValueChange = { backupKeyInput = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Cole aqui sua STRADALE-KEY-1:...", fontSize = 12.sp) },
+                        maxLines = 2,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = StradaleColors.RacingGreen,
+                            unfocusedBorderColor = StradaleColors.Divider
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            onRestoreBackupKey(backupKeyInput)
+                            backupKeyInput = ""
+                        },
+                        enabled = backupKeyInput.isNotBlank(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, StradaleColors.RacingGreen)
+                    ) {
+                        Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Restaurar dados pela Chave", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        // 4. Resgatar Códigos Promocionais
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -210,7 +435,7 @@ fun ConfigScreen(
             }
         }
 
-        // 3. Preferências & Ajuda
+        // 5. Preferências & Ajuda
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -259,7 +484,7 @@ fun ConfigScreen(
             }
         }
 
-        // 4. Estatísticas & Sobre
+        // 6. Estatísticas & Sobre
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -273,19 +498,19 @@ fun ConfigScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text("Stradale Mobile", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = StradaleColors.TextPrimary)
-                            Text("Versão 1.9.0 · Kotlin + Jetpack Compose", fontSize = 12.sp, color = StradaleColors.TextSecondary)
+                            Text("Versão ${BuildConfig.VERSION_NAME} · Kotlin + Jetpack Compose", fontSize = 12.sp, color = StradaleColors.TextSecondary)
                         }
                     }
                     HorizontalDivider(color = StradaleColors.Divider)
                     SummaryInfoRow("Receita acumulada", CurrencyFormatter.formatCompactBrl(gameState.totalRevenue))
                     SummaryInfoRow("Carros na garagem", "${gameState.ownedCars.size} veículos")
                     SummaryInfoRow("IPVA Pago / Super Lucro", "${gameState.ipvaCount}× / ${gameState.superLucroCount}×")
-                    SummaryInfoRow("Salvamento", "Local automático (DataStore)")
+                    SummaryInfoRow("Salvamento", "Local automático + Chave de Backup")
                 }
             }
         }
 
-        // 5. Reiniciar Progresso
+        // 7. Reiniciar Progresso
         item {
             OutlinedButton(
                 onClick = { showResetConfirm = true },

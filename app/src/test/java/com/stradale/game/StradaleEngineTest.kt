@@ -133,4 +133,33 @@ class StradaleEngineTest {
         assertEquals("R$ 125 mil", CurrencyFormatter.formatCompactBrl(125_000L))
         assertEquals("R$ 6,79 mi", CurrencyFormatter.formatCompactBrl(6_790_000L))
     }
+
+    @Test
+    fun backupKeyCodecRoundTripsFullGameState() {
+        val original = StradaleEngine.createInitialState().copy(
+            playerStoreName = "Garagem VIP",
+            cash = 980_000L,
+            pistons = 2_500,
+            totalSales = 17,
+            redeemedCodes = listOf("STRADALE2026")
+        )
+        val encoded = com.stradale.game.util.StradaleKeyCodec.encode(original)
+        assertTrue(encoded.startsWith("STRADALE-KEY-1:"))
+        val decoded = com.stradale.game.util.StradaleKeyCodec.decode(encoded)
+        assertNotNull(decoded)
+        assertEquals(original.playerStoreName, decoded!!.playerStoreName)
+        assertEquals(original.cash, decoded.cash)
+        assertEquals(original.pistons, decoded.pistons)
+        assertEquals(original.ownedCars.size, decoded.ownedCars.size)
+        assertEquals(original.redeemedCodes, decoded.redeemedCodes)
+        assertNull(com.stradale.game.util.StradaleKeyCodec.decode("INVALID-KEY"))
+    }
+
+    @Test
+    fun updateCheckerComparesSemanticVersions() {
+        assertTrue(com.stradale.game.util.AppUpdateChecker.isNewerVersion("2.1.0", "2.0.0"))
+        assertTrue(com.stradale.game.util.AppUpdateChecker.isNewerVersion("2.0.1", "2.0.0"))
+        assertEquals(false, com.stradale.game.util.AppUpdateChecker.isNewerVersion("2.0.0", "2.0.0"))
+        assertEquals(false, com.stradale.game.util.AppUpdateChecker.isNewerVersion("1.9.0", "2.0.0"))
+    }
 }
