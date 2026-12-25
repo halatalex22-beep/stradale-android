@@ -7,6 +7,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,7 +19,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '21'
           distribution: 'temurin'
@@ -30,9 +33,25 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug
 
-      - name: Upload Stradale Debug APK
+      - name: Copy APK with friendly name
+        run: cp app/build/outputs/apk/debug/app-debug.apk stradale-debug.apk
+
+      - name: Upload Stradale Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: stradale-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: stradale-debug.apk
           retention-days: 30
+
+      - name: Publish APK to GitHub Releases
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release upload v1.0.0 stradale-debug.apk --clobber
+          else
+            gh release create v1.0.0 stradale-debug.apk \
+              --title "Stradale Mobile v1.0.0 (APK)" \
+              --notes "Baixe o arquivo \`stradale-debug.apk\` abaixo para instalar o jogo no seu celular Android."
+          fi
