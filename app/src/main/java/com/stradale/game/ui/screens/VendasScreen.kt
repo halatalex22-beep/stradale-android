@@ -3,10 +3,11 @@ package com.stradale.game.ui.screens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,6 +71,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -77,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.stradale.game.R
 import com.stradale.game.data.CarCatalog
 import com.stradale.game.domain.StradaleEngine
 import com.stradale.game.model.BodyType
@@ -354,7 +357,7 @@ private fun SwipeableCustomerCard(
                 .offset { IntOffset(offsetX.value.roundToInt(), (abs(offsetX.value) * 0.05f).roundToInt()) }
                 .rotate(rotationDeg)
                 .pointerInput(customer.id) {
-                    detectDragGestures(
+                    detectHorizontalDragGestures(
                         onDragEnd = {
                             scope.launch {
                                 when {
@@ -377,10 +380,10 @@ private fun SwipeableCustomerCard(
                         onDragCancel = {
                             scope.launch { offsetX.animateTo(0f, spring()) }
                         },
-                        onDrag = { change, dragAmount ->
+                        onHorizontalDrag = { change, dragAmount ->
                             change.consume()
                             scope.launch {
-                                offsetX.snapTo(offsetX.value + dragAmount.x)
+                                offsetX.snapTo(offsetX.value + dragAmount)
                             }
                         }
                     )
@@ -404,7 +407,7 @@ private fun SwipeableCustomerCard(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // 1. Customer Header with 3D Portrait + Undo button
+                    // 1. Customer Header with 3D Portrait + Stradale Voltar Pill
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -458,38 +461,44 @@ private fun SwipeableCustomerCard(
                             }
                         }
 
-                        // Undo button ("Voltar")
+                        // Stradale-styled Voltar pill (always clickable so user gets instant feedback)
+                        val undoReady = canUndo && gameState.undoCount > 0
                         Surface(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(14.dp))
-                                .clickable(enabled = canUndo && gameState.undoCount > 0, onClick = onUndo),
+                                .clickable(onClick = onUndo),
                             shape = RoundedCornerShape(14.dp),
-                            color = if (canUndo && gameState.undoCount > 0) Color.White else Color(0xFFE5EAE8),
-                            border = BorderStroke(1.dp, StradaleColors.Divider)
+                            color = if (undoReady) StradaleColors.DeepEmerald else Color.White,
+                            border = BorderStroke(
+                                width = if (undoReady) 1.5.dp else 1.dp,
+                                color = if (undoReady) StradaleColors.LimeNeon else StradaleColors.Divider
+                            ),
+                            shadowElevation = if (undoReady) 3.dp else 1.dp
                         ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.Replay,
-                                        contentDescription = "Voltar",
-                                        tint = StradaleColors.TextPrimary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(3.dp))
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_boost_undo),
+                                    contentDescription = "Voltar",
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Column(horizontalAlignment = Alignment.Start) {
                                     Text(
-                                        text = "${gameState.undoCount}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = StradaleColors.TextPrimary
+                                        text = "Voltar",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (undoReady) Color.White else StradaleColors.TextPrimary
+                                    )
+                                    Text(
+                                        text = "${gameState.undoCount}×",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = if (undoReady) StradaleColors.LimeNeon else Color(0xFF1D4ED8)
                                     )
                                 }
-                                Text(
-                                    text = "Voltar",
-                                    fontSize = 10.sp,
-                                    color = StradaleColors.TextSecondary
-                                )
                             }
                         }
                     }

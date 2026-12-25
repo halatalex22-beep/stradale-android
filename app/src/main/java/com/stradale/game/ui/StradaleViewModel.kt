@@ -191,11 +191,11 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         val state = _uiState.value
         val previous = state.dismissedHistory.firstOrNull()
         if (previous == null) {
-            showFeedback("Nenhum cliente dispensado para voltar.", false)
+            showFeedback("Nenhum cliente dispensado ainda para voltar.", false)
             return
         }
         if (state.gameState.undoCount <= 0) {
-            showFeedback("Sem usos de Voltar. Compre mais na aba Loja com Pistões!", false)
+            showFeedback("Sem usos de Voltar. Compre mais na aba Loja → Oficina!", false)
             return
         }
         val updatedGame = state.gameState.copy(undoCount = state.gameState.undoCount - 1)
@@ -206,6 +206,7 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
                 dismissedHistory = it.dismissedHistory.drop(1)
             )
         }
+        showFeedback("${previous.name} recuperado!", true)
     }
 
     fun jumpToMarketForModel(modelName: String) {
