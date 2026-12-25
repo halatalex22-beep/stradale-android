@@ -351,6 +351,32 @@ object StradaleEngine {
                 pistons = state.pistons - boostType.pistonsCost,
                 undoCount = state.undoCount + boostType.quantity
             )
+            BoostType.CASH_PACK -> {
+                val updated = state.copy(
+                    pistons = state.pistons - boostType.pistonsCost,
+                    cash = state.cash + boostType.quantity.toLong()
+                )
+                val newPat = calculatePatrimonio(updated)
+                updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
+            }
+            BoostType.MYSTERY_CRATE -> {
+                val pool = CarCatalog.allModels.filter {
+                    it.rarity == CarRarity.INCOMUM || it.rarity == CarRarity.RARO || it.rarity == CarRarity.EPICO
+                }
+                val wonModel = pool.random()
+                val wonCar = OwnedCar(
+                    instanceId = "crate-${UUID.randomUUID()}",
+                    modelId = wonModel.id,
+                    purchasePrice = (wonModel.basePrice * 0.75).toLong(),
+                    acquiredAtMillis = System.currentTimeMillis()
+                )
+                val updated = state.copy(
+                    pistons = state.pistons - boostType.pistonsCost,
+                    ownedCars = listOf(wonCar) + state.ownedCars
+                )
+                val newPat = calculatePatrimonio(updated)
+                updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
+            }
         }
     }
 

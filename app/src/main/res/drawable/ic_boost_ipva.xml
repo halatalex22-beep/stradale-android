@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <!-- Outer emerald shield -->
+    <path
+        android:fillColor="#047857"
+        android:pathData="M16,3 L27,7.2 L27,15.6 C27,22.2 22.3,27.4 16,29.5 C9.7,27.4 5,22.2 5,15.6 L5,7.2 Z" />
+    <!-- Bright mint inner shield -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M16,5.2 L24.8,8.6 L24.8,15.5 C24.8,20.9 21.0,25.2 16,27.1 C11.0,25.2 7.2,20.9 7.2,15.5 L7.2,8.6 Z" />
+    <!-- Top-left gloss highlight -->
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M16,5.2 L16,27.1 C11.0,25.2 7.2,20.9 7.2,15.5 L7.2,8.6 Z" />
+    <!-- Crisp white checkmark -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13.6,20.8 L9.9,17.1 L11.7,15.3 L13.6,17.2 L20.4,10.4 L22.2,12.2 Z" />
+</vector>

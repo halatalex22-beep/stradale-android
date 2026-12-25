@@ -1,8 +1,11 @@
 package com.stradale.game.ui.screens
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,13 +25,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.LocalOffer
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,13 +38,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,14 +57,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.stradale.game.R
 import com.stradale.game.data.CarCatalog
 import com.stradale.game.domain.StradaleEngine
+import com.stradale.game.model.BodyType
 import com.stradale.game.model.BoostType
+import com.stradale.game.model.Employee
 import com.stradale.game.model.GameState
+import com.stradale.game.model.SaleRecord
+import com.stradale.game.ui.components.CarIllustration
 import com.stradale.game.ui.components.CustomerAvatar
 import com.stradale.game.ui.theme.StradaleColors
 import com.stradale.game.util.CurrencyFormatter
@@ -75,34 +81,155 @@ fun LojaScreen(
     onHireEmployee: (String) -> Unit,
     onBuyBoost: (BoostType) -> Unit,
     onUpdateStoreName: (String) -> Unit,
-    onResetProgress: () -> Unit
+    @Suppress("UNUSED_PARAMETER") onResetProgress: () -> Unit
 ) {
+    var selectedSubTab by remember { mutableIntStateOf(0) }
     var showRenameDialog by remember { mutableStateOf(false) }
-    var showResetConfirm by remember { mutableStateOf(false) }
 
     val patrimonio = StradaleEngine.calculatePatrimonio(gameState)
     val level = StradaleEngine.calculatePlayerLevel(gameState.totalSales)
     val salesNext = StradaleEngine.salesNeededForNextLevel(gameState.totalSales)
     val passivePerMin = StradaleEngine.employeePassiveIncomePerMinute(gameState)
     val employeeBonus = StradaleEngine.employeeClosingBonus(gameState)
-
     val firstHist = gameState.patrimonioHistory.firstOrNull()?.coerceAtLeast(1L) ?: patrimonio
     val growthPct = (((patrimonio - firstHist).toDouble() / firstHist.toDouble()) * 100.0).toInt()
 
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(StradaleColors.Background)
+    ) {
+        // Segmented Sub-Tab Bar (Visão Geral / Equipe / Oficina)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = Color(0xFFE6ECE9),
+            border = BorderStroke(1.dp, StradaleColors.Divider)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                val tabs = listOf("Visão Geral", "Equipe (${gameState.hiredEmployeeIds.size}/4)", "Oficina")
+                tabs.forEachIndexed { idx, label ->
+                    val active = selectedSubTab == idx
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { selectedSubTab = idx },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (active) StradaleColors.DeepEmerald else Color.Transparent,
+                        shadowElevation = if (active) 2.dp else 0.dp
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 9.dp, horizontal = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = if (active) StradaleColors.LimeNeon else StradaleColors.TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        when (selectedSubTab) {
+            0 -> LojaOverviewTab(
+                gameState = gameState,
+                patrimonio = patrimonio,
+                level = level,
+                salesNext = salesNext,
+                passivePerMin = passivePerMin,
+                employeeBonus = employeeBonus,
+                growthPct = growthPct,
+                onRenameClick = { showRenameDialog = true }
+            )
+            1 -> LojaEquipeTab(
+                gameState = gameState,
+                passivePerMin = passivePerMin,
+                employeeBonus = employeeBonus,
+                onHireEmployee = onHireEmployee
+            )
+            else -> LojaOficinaTab(
+                gameState = gameState,
+                onBuyBoost = onBuyBoost
+            )
+        }
+    }
+
+    if (showRenameDialog) {
+        var nameInput by remember { mutableStateOf(gameState.playerStoreName) }
+        AlertDialog(
+            onDismissRequest = { showRenameDialog = false },
+            title = { Text("Nome da Concessionária", fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it.take(28) },
+                    singleLine = true,
+                    label = { Text("Nome da loja") },
+                    shape = RoundedCornerShape(12.dp)
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUpdateStoreName(nameInput)
+                        showRenameDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = StradaleColors.RacingGreen)
+                ) {
+                    Text("Salvar", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRenameDialog = false }) { Text("Cancelar") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun LojaOverviewTab(
+    gameState: GameState,
+    patrimonio: Long,
+    level: Int,
+    salesNext: Int?,
+    passivePerMin: Long,
+    employeeBonus: Int,
+    growthPct: Int,
+    onRenameClick: () -> Unit
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Store Header & Patrimonio Chart
+        // Hero Patrimônio & Dealership Growth Card
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = StradaleColors.DeepEmerald),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color(0xFF03261E), StradaleColors.RacingGreen)))
+                        .padding(18.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -111,7 +238,8 @@ fun LojaScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Surface(
                                 shape = RoundedCornerShape(99.dp),
-                                color = StradaleColors.LimeNeon.copy(alpha = 0.14f)
+                                color = StradaleColors.LimeNeon.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, StradaleColors.LimeNeon.copy(alpha = 0.35f))
                             ) {
                                 Text(
                                     text = "NÍVEL $level" + if (salesNext != null) " · Faltam $salesNext vendas" else " · MÁXIMO",
@@ -124,420 +252,743 @@ fun LojaScreen(
                             Text(
                                 text = gameState.playerStoreName,
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = Color.White
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Surface(
                             shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.10f)
+                            color = Color.White.copy(alpha = 0.12f)
                         ) {
-                            IconButton(onClick = { showRenameDialog = true }, modifier = Modifier.size(38.dp)) {
-                                Icon(Icons.Rounded.Edit, contentDescription = "Renomear loja", tint = Color.White, modifier = Modifier.size(18.dp))
+                            IconButton(onClick = onRenameClick, modifier = Modifier.size(38.dp)) {
+                                Icon(Icons.Rounded.Edit, contentDescription = "Renomear", tint = StradaleColors.LimeNeon, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Bottom
                     ) {
                         Column {
-                            Text("Patrimônio Total", fontSize = 11.sp, color = Color.White.copy(alpha = 0.65f))
+                            Text("PATRIMÔNIO TOTAL", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.65f))
                             Text(
-                                text = CurrencyFormatter.formatFullBrl(patrimonio),
-                                style = MaterialTheme.typography.headlineLarge,
-                                color = StradaleColors.MintAccent
+                                text = CurrencyFormatter.formatCompactBrl(patrimonio),
+                                fontWeight = FontWeight.Black,
+                                fontSize = 26.sp,
+                                color = Color.White
                             )
                         }
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = StradaleColors.MintAccent.copy(alpha = 0.18f)
+                            color = StradaleColors.MintAccent.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, StradaleColors.MintAccent.copy(alpha = 0.45f))
                         ) {
-                            Text(
-                                text = "${if (growthPct >= 0) "+" else ""}$growthPct%",
+                            Row(
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = StradaleColors.MintAccent
-                            )
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.TrendingUp, contentDescription = null, tint = StradaleColors.MintAccent, modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "${if (growthPct >= 0) "+" else ""}$growthPct%",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = StradaleColors.MintAccent
+                                )
+                            }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
-                    PatrimonioChart(
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    PatrimonioSparklineChart(
                         history = gameState.patrimonioHistory,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(92.dp)
+                            .height(74.dp)
                     )
                 }
             }
         }
 
-        // KPI Summary Row with icon badges
+        // Rich KPI Tiles Row
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                KpiCard(
+                RichKpiCard(
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.LocalOffer,
-                    iconTint = StradaleColors.RacingGreen,
+                    iconRes = R.drawable.ic_stradale_trophy,
+                    badgeBg = Color(0xFFFEF3C7),
                     label = "Vendas",
-                    value = "${gameState.totalSales}"
+                    value = "${gameState.totalSales}",
+                    valueColor = StradaleColors.TextPrimary
                 )
-                KpiCard(
+                RichKpiCard(
                     modifier = Modifier.weight(1f),
-                    icon = Icons.AutoMirrored.Rounded.TrendingUp,
-                    iconTint = StradaleColors.AcceptGreen,
+                    iconRes = R.drawable.ic_stradale_cash,
+                    badgeBg = Color(0xFFDCFCE7),
                     label = "Lucro Total",
-                    value = CurrencyFormatter.formatCompactBrl(gameState.totalProfit)
+                    value = CurrencyFormatter.formatCompactBrl(gameState.totalProfit),
+                    valueColor = StradaleColors.AcceptGreen
                 )
-                KpiCard(
+                RichKpiCard(
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.Groups,
-                    iconTint = Color(0xFF1D4ED8),
-                    label = "Bônus Equipe",
-                    value = "+$employeeBonus%"
+                    iconRes = R.drawable.ic_stradale_patrimonio,
+                    badgeBg = Color(0xFFE0F2FE),
+                    label = "Equipe",
+                    value = "+$employeeBonus%",
+                    subValue = if (passivePerMin > 0L) "${CurrencyFormatter.formatCompactBrl(passivePerMin)}/m" else null,
+                    valueColor = StradaleColors.RacingGreen
                 )
             }
         }
 
-        // Funcionários Section
+        // Recent Sales Section
         item {
-            SectionHeader(
-                icon = Icons.Rounded.Groups,
-                title = "Funcionários",
-                subtitle = if (passivePerMin > 0L) {
-                    "Renda automática: +${CurrencyFormatter.formatCompactBrl(passivePerMin)}/ciclo"
-                } else {
-                    "Contrate equipe para gerar renda automática e aumentar fechamentos"
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = StradaleColors.RacingGreen.copy(alpha = 0.12f),
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.ReceiptLong, contentDescription = null, tint = StradaleColors.RacingGreen, modifier = Modifier.size(19.dp))
+                    }
                 }
-            )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text("Últimas Vendas", style = MaterialTheme.typography.titleLarge, color = StradaleColors.TextPrimary)
+                    Text("Histórico recente da sua concessionária", fontSize = 11.5.sp, color = StradaleColors.TextSecondary)
+                }
+            }
         }
 
-        items(CarCatalog.employees, key = { it.id }) { emp ->
-            val hired = emp.id in gameState.hiredEmployeeIds
-            val canAfford = gameState.cash >= emp.hireCost
+        if (gameState.recentSales.isEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(1.dp, StradaleColors.Divider)
+                ) {
+                    Text(
+                        text = "Nenhuma venda registrada ainda. Feche negociações na aba Vendas para ver seu histórico aqui!",
+                        modifier = Modifier.padding(18.dp),
+                        fontSize = 13.sp,
+                        color = StradaleColors.TextSecondary
+                    )
+                }
+            }
+        } else {
+            items(gameState.recentSales, key = { it.id }) { sale ->
+                RecentSaleRichCard(sale = sale)
+            }
+        }
+    }
+}
 
-            Card(
+@Composable
+private fun LojaEquipeTab(
+    gameState: GameState,
+    passivePerMin: Long,
+    employeeBonus: Int,
+    onHireEmployee: (String) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Team Summary Dark Banner
+        item {
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, if (hired) StradaleColors.MintAccent else Color(0xFFE4EAE7)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                shape = RoundedCornerShape(20.dp),
+                color = StradaleColors.DeepEmerald,
+                shadowElevation = 4.dp
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
+                        .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CustomerAvatar(
-                        customerName = emp.name,
-                        accentColorHex = if (hired) 0xFF16A34A else 0xFF053B2E,
-                        size = 46.dp
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = StradaleColors.LimeNeon.copy(alpha = 0.16f),
+                        modifier = Modifier.size(46.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Groups, contentDescription = null, tint = StradaleColors.LimeNeon, modifier = Modifier.size(26.dp))
+                        }
+                    }
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(emp.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = StradaleColors.TextPrimary)
-                        Text(emp.role, fontSize = 12.sp, color = StradaleColors.TextSecondary)
-                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "+${CurrencyFormatter.formatCompactBrl(emp.passiveCashPerMinute)}/ciclo · +${emp.closingBonusPercent}% venda",
-                            fontSize = 11.sp,
+                            text = "Sua Equipe (${gameState.hiredEmployeeIds.size}/${CarCatalog.employees.size})",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "Renda passiva: ${CurrencyFormatter.formatCompactBrl(passivePerMin)}/ciclo · +$employeeBonus% fechamento",
+                            fontSize = 11.5.sp,
+                            color = StradaleColors.MintAccent
+                        )
+                    }
+                }
+            }
+        }
+
+        items(CarCatalog.employees, key = { it.id }) { emp ->
+            EmployeeRichCard(
+                employee = emp,
+                hired = emp.id in gameState.hiredEmployeeIds,
+                canAfford = gameState.cash >= emp.hireCost,
+                onHire = { onHireEmployee(emp.id) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun LojaOficinaTab(
+    gameState: GameState,
+    onBuyBoost: (BoostType) -> Unit
+) {
+    val crate = BoostType.MYSTERY_CRATE
+    val canAffordCrate = gameState.pistons >= crate.pistonsCost
+    val regularPacks = listOf(
+        BoostType.IPVA_PACK,
+        BoostType.SUPER_LUCRO_PACK,
+        BoostType.UNDO_PACK,
+        BoostType.CASH_PACK
+    )
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Pistões Balance & Inventory Hero Banner
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = StradaleColors.DeepEmerald,
+                shadowElevation = 4.dp
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                shape = CircleShape,
+                                color = StradaleColors.LimeNeon.copy(alpha = 0.16f),
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_stradale_piston),
+                                        contentDescription = "Pistões",
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text("SEU SALDO NA OFICINA", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.65f))
+                                Text(
+                                    text = "${CurrencyFormatter.formatNumber(gameState.pistons)} Pistões",
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 20.sp,
+                                    color = StradaleColors.LimeNeon
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        InventoryMiniPill(Modifier.weight(1f), "IPVA Pago", "${gameState.ipvaCount}×")
+                        InventoryMiniPill(Modifier.weight(1f), "Super Lucro", "${gameState.superLucroCount}×")
+                        InventoryMiniPill(Modifier.weight(1f), "Voltar", "${gameState.undoCount}×")
+                    }
+                }
+            }
+        }
+
+        // Featured Mystery Car Crate Card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF064E3B), Color(0xFF0F766E))))
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.White.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, StradaleColors.LimeNeon.copy(alpha = 0.45f)),
+                            modifier = Modifier.size(58.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_boost_crate),
+                                    contentDescription = crate.title,
+                                    modifier = Modifier.size(38.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = StradaleColors.LimeNeon
+                            ) {
+                                Text(
+                                    text = "DESTAQUE · SORTEIO",
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = StradaleColors.DeepEmerald
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = crate.title,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                color = Color.White
+                            )
+                            Text(
+                                text = crate.description,
+                                fontSize = 11.5.sp,
+                                color = Color.White.copy(alpha = 0.82f)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = { onBuyBoost(crate) },
+                            enabled = canAffordCrate,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StradaleColors.LimeNeon,
+                                contentColor = StradaleColors.DeepEmerald
+                            )
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_stradale_piston),
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("${crate.pistonsCost}", fontWeight = FontWeight.Black, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Regular Boost & Cash Pack Cards with Custom Colorful Vectors
+        items(regularPacks) { boost ->
+            val (iconRes, badgeBg, tagText) = when (boost) {
+                BoostType.IPVA_PACK -> Triple(R.drawable.ic_boost_ipva, Color(0xFFDCFCE7), "+15% FECHAMENTO")
+                BoostType.SUPER_LUCRO_PACK -> Triple(R.drawable.ic_boost_super_lucro, Color(0xFFFEF3C7), "LUCRO 1,5×")
+                BoostType.UNDO_PACK -> Triple(R.drawable.ic_boost_undo, Color(0xFFDBEAFE), "10× RECUPERAR")
+                BoostType.CASH_PACK -> Triple(R.drawable.ic_stradale_cash, Color(0xFFD1FAE5), "+R$ 150 MIL")
+                BoostType.MYSTERY_CRATE -> Triple(R.drawable.ic_boost_crate, Color(0xFFFEF3C7), "CARRO SURPRESA")
+            }
+            BoostRichCard(
+                boost = boost,
+                iconRes = iconRes,
+                badgeBg = badgeBg,
+                tagText = tagText,
+                canAfford = gameState.pistons >= boost.pistonsCost,
+                onBuy = { onBuyBoost(boost) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun RichKpiCard(
+    modifier: Modifier = Modifier,
+    @DrawableRes iconRes: Int,
+    badgeBg: Color,
+    label: String,
+    value: String,
+    valueColor: Color,
+    subValue: String? = null
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, StradaleColors.Divider),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = badgeBg,
+                modifier = Modifier.size(32.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Image(
+                        painter = painterResource(id = iconRes),
+                        contentDescription = label,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = label, fontSize = 11.sp, color = StradaleColors.TextSecondary, fontWeight = FontWeight.Medium)
+            Text(
+                text = value,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Black,
+                color = valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subValue != null) {
+                Text(text = subValue, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = StradaleColors.AcceptGreen)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmployeeRichCard(
+    employee: Employee,
+    hired: Boolean,
+    canAfford: Boolean,
+    onHire: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(
+            width = if (hired) 1.5.dp else 1.dp,
+            color = if (hired) StradaleColors.AcceptGreen else StradaleColors.Divider
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CustomerAvatar(
+                customerName = employee.name,
+                accentColorHex = if (hired) 0xFF047857 else 0xFF334155,
+                size = 54.dp
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = employee.name,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp,
+                    color = StradaleColors.TextPrimary
+                )
+                Text(
+                    text = employee.role,
+                    fontSize = 12.sp,
+                    color = StradaleColors.TextSecondary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFECFDF5)
+                    ) {
+                        Text(
+                            text = "+${CurrencyFormatter.formatCompactBrl(employee.passiveIncomePerMinute)}/ciclo",
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = StradaleColors.RacingGreen
                         )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    if (hired) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFD1FAE5)
-                        ) {
-                            Text(
-                                text = "ATIVO",
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                color = Color(0xFF047857),
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    } else {
-                        Button(
-                            onClick = { onHireEmployee(emp.id) },
-                            enabled = canAfford,
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = StradaleColors.RacingGreen,
-                                disabledContainerColor = Color(0xFFE5EAE8),
-                                disabledContentColor = StradaleColors.TextSecondary
-                            )
-                        ) {
-                            Text(CurrencyFormatter.formatCompactBrl(emp.hireCost), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFFEF3C7)
+                    ) {
+                        Text(
+                            text = "+${employee.closingBonusPercent}% venda",
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFB45309)
+                        )
                     }
                 }
             }
-        }
-
-        // Boosts & Pistões Shop
-        item {
-            Spacer(modifier = Modifier.height(2.dp))
-            SectionHeader(
-                icon = Icons.Rounded.Build,
-                title = "Oficina & Pacotes",
-                subtitle = "Saldo disponível: ${CurrencyFormatter.formatNumber(gameState.pistons)} Pistões"
-            )
-        }
-
-        items(BoostType.entries) { boost ->
-            val canAfford = gameState.pistons >= boost.pistonsCost
-            val (boostIcon, iconTint) = when (boost) {
-                BoostType.IPVA_PACK -> Icons.Rounded.Verified to StradaleColors.RacingGreen
-                BoostType.SUPER_LUCRO_PACK -> Icons.Rounded.AutoAwesome to Color(0xFFB45309)
-                BoostType.UNDO_PACK -> Icons.Rounded.Replay to Color(0xFF1D4ED8)
-            }
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, Color(0xFFE4EAE7)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(iconTint.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(boostIcon, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(boost.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = StradaleColors.TextPrimary)
-                        Text(boost.description, fontSize = 11.5.sp, color = StradaleColors.TextSecondary)
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(
-                        onClick = { onBuyBoost(boost) },
-                        enabled = canAfford,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = StradaleColors.DeepEmerald,
-                            contentColor = StradaleColors.LimeNeon
-                        )
-                    ) {
-                        androidx.compose.foundation.Image(
-                            painter = androidx.compose.ui.res.painterResource(id = com.stradale.game.R.drawable.ic_stradale_piston),
-                            contentDescription = "Pistões",
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text("${boost.pistonsCost}", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                    }
-                }
-            }
-        }
-
-        // Recent Sales
-        if (gameState.recentSales.isNotEmpty()) {
-            item {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text("Últimas Vendas", style = MaterialTheme.typography.titleLarge, color = StradaleColors.TextPrimary)
-            }
-            items(gameState.recentSales.take(6), key = { it.id }) { sale ->
+            Spacer(modifier = Modifier.width(8.dp))
+            if (hired) {
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, StradaleColors.Divider)
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFDCFCE7)
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(sale.carName, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("Cliente: ${sale.customerName}", fontSize = 12.sp, color = StradaleColors.TextSecondary)
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = StradaleColors.AcceptGreen, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Ativo", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = StradaleColors.DeepEmerald)
+                    }
+                }
+            } else {
+                Button(
+                    onClick = onHire,
+                    enabled = canAfford,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = StradaleColors.RacingGreen)
+                ) {
+                    Text(
+                        text = CurrencyFormatter.formatCompactBrl(employee.hireCost),
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.5.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoostRichCard(
+    boost: BoostType,
+    @DrawableRes iconRes: Int,
+    badgeBg: Color,
+    tagText: String,
+    canAfford: Boolean,
+    onBuy: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, StradaleColors.Divider),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = badgeBg,
+                modifier = Modifier.size(54.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Image(
+                        painter = painterResource(id = iconRes),
+                        contentDescription = boost.title,
+                        modifier = Modifier.size(34.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tagText,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.5.sp,
+                    color = StradaleColors.RacingGreen
+                )
+                Text(
+                    text = boost.title,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 14.5.sp,
+                    color = StradaleColors.TextPrimary
+                )
+                Text(
+                    text = boost.description,
+                    fontSize = 11.5.sp,
+                    color = StradaleColors.TextSecondary,
+                    maxLines = 2
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = onBuy,
+                enabled = canAfford,
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = StradaleColors.DeepEmerald)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_stradale_piston),
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text("${boost.pistonsCost}", fontWeight = FontWeight.Black, fontSize = 13.sp, color = StradaleColors.LimeNeon)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentSaleRichCard(sale: SaleRecord) {
+    val model = remember(sale.carName) {
+        CarCatalog.allModels.firstOrNull { it.name == sale.carName }
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, StradaleColors.Divider),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFFF8FAFC),
+                border = BorderStroke(1.dp, Color(0xFFE6ECE9)),
+                modifier = Modifier.size(width = 68.dp, height = 44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(3.dp)) {
+                    CarIllustration(
+                        modelId = model?.id ?: "audi_a3_sportback",
+                        bodyType = model?.bodyType ?: BodyType.HATCH,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = sale.carName,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.5.sp,
+                    color = StradaleColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Cliente: ${sale.customerName}",
+                    fontSize = 11.5.sp,
+                    color = StradaleColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (sale.usedIpva || sale.usedSuperLucro) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        if (sale.usedIpva) {
+                            Icon(Icons.Rounded.Verified, contentDescription = "IPVA", tint = StradaleColors.AcceptGreen, modifier = Modifier.size(13.dp))
                         }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = CurrencyFormatter.formatCompactBrl(sale.salePrice),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                            Text(
-                                text = "Lucro: ${CurrencyFormatter.formatCompactBrl(sale.profit)}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (sale.profit >= 0) StradaleColors.AcceptGreen else StradaleColors.RejectRed
-                            )
+                        if (sale.usedSuperLucro) {
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = "1,5x", tint = Color(0xFFD97706), modifier = Modifier.size(13.dp))
                         }
                     }
                 }
             }
-        }
-
-        // Reset Button
-        item {
-            Spacer(modifier = Modifier.height(4.dp))
-            OutlinedButton(
-                onClick = { showResetConfirm = true },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, StradaleColors.RejectRed.copy(alpha = 0.45f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = StradaleColors.RejectRed)
-            ) {
-                Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Reiniciar progresso da loja", fontWeight = FontWeight.Bold)
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-    }
-
-    if (showRenameDialog) {
-        var nameInput by remember { mutableStateOf(gameState.playerStoreName) }
-        AlertDialog(
-            onDismissRequest = { showRenameDialog = false },
-            title = { Text("Nome da sua loja") },
-            text = {
-                OutlinedTextField(
-                    value = nameInput,
-                    onValueChange = { nameInput = it },
-                    singleLine = true,
-                    label = { Text("Nome exibido no Ranking") }
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = CurrencyFormatter.formatCompactBrl(sale.salePrice),
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.5.sp,
+                    color = StradaleColors.TextPrimary
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    onUpdateStoreName(nameInput)
-                    showRenameDialog = false
-                }) {
-                    Text("Salvar", fontWeight = FontWeight.Bold)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (sale.profit >= 0) Color(0xFFECFDF5) else Color(0xFFFEF2F2)
+                ) {
+                    Text(
+                        text = "${if (sale.profit >= 0) "+" else ""}${CurrencyFormatter.formatCompactBrl(sale.profit)}",
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (sale.profit >= 0) StradaleColors.AcceptGreen else StradaleColors.RejectRed
+                    )
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) { Text("Cancelar") }
             }
-        )
-    }
-
-    if (showResetConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetConfirm = false },
-            title = { Text("Reiniciar jogo?") },
-            text = { Text("Seu caixa, carros, funcionários e vendas voltarão ao pacote inicial (R$ 125 mil + 6 carros).") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showResetConfirm = false
-                    onResetProgress()
-                }) {
-                    Text("Reiniciar", color = StradaleColors.RejectRed, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetConfirm = false }) { Text("Cancelar") }
-            }
-        )
-    }
-}
-
-@Composable
-private fun SectionHeader(
-    icon: ImageVector,
-    title: String,
-    subtitle: String
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(StradaleColors.RacingGreen.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = StradaleColors.RacingGreen, modifier = Modifier.size(19.dp))
-        }
-        Spacer(modifier = Modifier.width(10.dp))
-        Column {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = StradaleColors.TextPrimary)
-            Text(subtitle, fontSize = 12.sp, color = StradaleColors.TextSecondary)
         }
     }
 }
 
 @Composable
-private fun KpiCard(
-    modifier: Modifier = Modifier,
-    icon: ImageVector,
-    iconTint: Color,
-    label: String,
-    value: String
-) {
+private fun InventoryMiniPill(modifier: Modifier = Modifier, label: String, count: String) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE4EAE7)),
-        shadowElevation = 1.dp
+        shape = RoundedCornerShape(10.dp),
+        color = Color.White.copy(alpha = 0.09f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(14.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(label, fontSize = 11.sp, color = StradaleColors.TextSecondary, maxLines = 1)
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = StradaleColors.TextPrimary)
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(text = label, fontSize = 9.5.sp, color = Color.White.copy(alpha = 0.72f))
+            Text(text = count, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
         }
     }
 }
 
 @Composable
-private fun PatrimonioChart(
+private fun PatrimonioSparklineChart(
     history: List<Long>,
     modifier: Modifier = Modifier
 ) {
-    val points = if (history.size >= 2) history else listOf(448_000L, 454_000L)
+    val points = if (history.size >= 2) history else listOf(history.firstOrNull() ?: 1L, history.firstOrNull() ?: 1L)
     Canvas(modifier = modifier) {
-        // Subtle horizontal gridlines
-        listOf(0.25f, 0.5f, 0.75f).forEach { frac ->
-            val y = size.height * frac
-            drawLine(
-                color = Color.White.copy(alpha = 0.08f),
-                start = Offset(0f, y),
-                end = Offset(size.width, y),
-                strokeWidth = 1.5f
-            )
-        }
-
-        val minVal = points.min().toDouble()
-        val maxVal = points.max().toDouble()
-        val range = (maxVal - minVal).coerceAtLeast(10_000.0)
+        val minVal = points.minOrNull()?.toFloat() ?: 0f
+        val maxVal = points.maxOrNull()?.toFloat() ?: 1f
+        val range = (maxVal - minVal).coerceAtLeast(1f)
         val stepX = size.width / (points.size - 1).coerceAtLeast(1)
 
         val linePath = Path()
         val fillPath = Path()
-
         points.forEachIndexed { idx, value ->
             val x = idx * stepX
-            val normalized = ((value - minVal) / range).toFloat()
-            val y = size.height - (normalized * (size.height * 0.74f)) - size.height * 0.13f
+            val normalized = (value.toFloat() - minVal) / range
+            val y = size.height - (normalized * (size.height * 0.78f)) - (size.height * 0.11f)
             if (idx == 0) {
                 linePath.moveTo(x, y)
                 fillPath.moveTo(x, size.height)
@@ -546,24 +997,28 @@ private fun PatrimonioChart(
                 linePath.lineTo(x, y)
                 fillPath.lineTo(x, y)
             }
+            if (idx == points.lastIndex) {
+                fillPath.lineTo(x, size.height)
+                fillPath.close()
+            }
         }
-        fillPath.lineTo(size.width, size.height)
-        fillPath.close()
 
         drawPath(
             path = fillPath,
             brush = Brush.verticalGradient(
-                listOf(StradaleColors.MintAccent.copy(alpha = 0.35f), Color.Transparent)
+                colors = listOf(StradaleColors.LimeNeon.copy(alpha = 0.28f), Color.Transparent)
             )
         )
         drawPath(
             path = linePath,
-            color = StradaleColors.MintAccent,
-            style = Stroke(width = 5f, cap = StrokeCap.Round)
+            color = StradaleColors.LimeNeon,
+            style = Stroke(width = 4.5f, cap = StrokeCap.Round)
         )
-        val lastNorm = ((points.last() - minVal) / range).toFloat()
-        val lastY = size.height - (lastNorm * (size.height * 0.74f)) - size.height * 0.13f
-        drawCircle(color = StradaleColors.LimeNeon.copy(alpha = 0.28f), radius = 14f, center = Offset(size.width, lastY))
-        drawCircle(color = StradaleColors.LimeNeon, radius = 7f, center = Offset(size.width, lastY))
+
+        val lastX = (points.size - 1) * stepX
+        val lastNorm = (points.last().toFloat() - minVal) / range
+        val lastY = size.height - (lastNorm * (size.height * 0.78f)) - (size.height * 0.11f)
+        drawCircle(color = StradaleColors.LimeNeon, radius = 7f, center = Offset(lastX, lastY))
+        drawCircle(color = Color.White, radius = 3.5f, center = Offset(lastX, lastY))
     }
 }

@@ -189,7 +189,9 @@ enum class PlayerGender(val label: String) {
 enum class BoostType(val title: String, val description: String, val pistonsCost: Int, val quantity: Int) {
     IPVA_PACK("Pacote 5× IPVA Pago", "+15% de chance de fechar cada negociação", 250, 5),
     SUPER_LUCRO_PACK("Pacote 5× Super Lucro", "Multiplica o lucro líquido da venda por 1,5×", 400, 5),
-    UNDO_PACK("Pacote 10× Voltar", "Recupere clientes dispensados por engano", 150, 10)
+    UNDO_PACK("Pacote 10× Voltar", "Recupere clientes dispensados por engano", 150, 10),
+    CASH_PACK("Maleta de Caixa +R$ 150 mil", "Injete capital imediato no caixa da loja", 500, 150_000),
+    MYSTERY_CRATE("Caixa Misteriosa de Carro", "Ganhe um carro Incomum, Raro ou Épico no estoque", 800, 1)
 }
 
 sealed class ProposalOutcome {

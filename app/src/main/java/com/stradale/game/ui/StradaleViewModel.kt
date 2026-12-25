@@ -432,6 +432,30 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
             return
         }
         persistAndUpdate(updated)
+        if (boostType == BoostType.MYSTERY_CRATE) {
+            val wonCar = updated.ownedCars.firstOrNull()
+            val wonModel = wonCar?.let { CarCatalog.findById(it.modelId) }
+            if (wonModel != null) {
+                val units = updated.ownedCars.count { !it.inCollection && it.modelId == wonModel.id }
+                _uiState.update {
+                    it.copy(
+                        purchaseResultOverlay = PurchaseResultOverlay(
+                            carModelId = wonModel.id,
+                            carName = wonModel.name,
+                            year = wonModel.year,
+                            horsepower = wonModel.horsepower,
+                            bodyType = wonModel.bodyType,
+                            rarity = wonModel.rarity,
+                            purchasePrice = 0L,
+                            unitsInStore = units,
+                            newCash = updated.cash,
+                            newPatrimonio = StradaleEngine.calculatePatrimonio(updated)
+                        )
+                    )
+                }
+                return
+            }
+        }
         showFeedback("${boostType.title} adquirido!", true)
     }
 
