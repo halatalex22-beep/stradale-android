@@ -128,7 +128,9 @@ data class GameState(
     val hiredEmployeeIds: List<String> = emptyList(),
     val patrimonioHistory: List<Long> = listOf(448_000L),
     val recentSales: List<SaleRecord> = emptyList(),
-    val hasSeenOnboarding: Boolean = false
+    val hasSeenOnboarding: Boolean = false,
+    val hapticsEnabled: Boolean = true,
+    val redeemedCodes: List<String> = emptyList()
 )
 
 enum class BoostType(val title: String, val description: String, val pistonsCost: Int, val quantity: Int) {

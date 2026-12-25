@@ -26,7 +26,8 @@ enum class AppTab(val label: String) {
     VENDAS("Vendas"),
     MERCADO("Mercado"),
     LOJA("Loja"),
-    RANKING("Ranking")
+    RANKING("Ranking"),
+    CONFIG("Config")
 }
 
 data class StradaleUiState(
@@ -352,6 +353,61 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         val updated = _uiState.value.gameState.copy(playerStoreName = trimmed)
         persistAndUpdate(updated)
         showFeedback("Nome da loja atualizado para $trimmed.", true)
+    }
+
+    fun toggleHaptics(enabled: Boolean) {
+        val updated = _uiState.value.gameState.copy(hapticsEnabled = enabled)
+        persistAndUpdate(updated)
+    }
+
+    fun replayOnboarding() {
+        val updated = _uiState.value.gameState.copy(hasSeenOnboarding = false)
+        persistAndUpdate(updated)
+    }
+
+    fun redeemCode(rawCode: String) {
+        val code = rawCode.trim().uppercase()
+        if (code.isEmpty()) {
+            showFeedback("Digite um código promocional.", false)
+            return
+        }
+        val current = _uiState.value.gameState
+        if (code in current.redeemedCodes) {
+            showFeedback("Código $code já foi resgatado nesta loja.", false)
+            return
+        }
+        val updated = when (code) {
+            "STRADALE2026" -> current.copy(
+                cash = current.cash + 50_000L,
+                pistons = current.pistons + 500,
+                redeemedCodes = current.redeemedCodes + code
+            )
+            "PUROSANGUE" -> current.copy(
+                ipvaCount = current.ipvaCount + 5,
+                superLucroCount = current.superLucroCount + 5,
+                redeemedCodes = current.redeemedCodes + code
+            )
+            "VIPCLUB" -> current.copy(
+                pistons = current.pistons + 1_000,
+                undoCount = current.undoCount + 10,
+                redeemedCodes = current.redeemedCodes + code
+            )
+            else -> {
+                showFeedback("Código inválido. Tente STRADALE2026, PUROSANGUE ou VIPCLUB.", false)
+                return
+            }
+        }
+        val newPatrimonio = StradaleEngine.calculatePatrimonio(updated)
+        val withHistory = updated.copy(
+            patrimonioHistory = (updated.patrimonioHistory + newPatrimonio).takeLast(24)
+        )
+        persistAndUpdate(withHistory)
+        val rewardMsg = when (code) {
+            "STRADALE2026" -> "Código resgatado! +R$ 50 mil e +500 Pistões!"
+            "PUROSANGUE" -> "Código resgatado! +5× IPVA Pago e +5× Super Lucro!"
+            else -> "Código resgatado! +1.000 Pistões e +10× Voltar!"
+        }
+        showFeedback(rewardMsg, true)
     }
 
     fun resetProgress() {

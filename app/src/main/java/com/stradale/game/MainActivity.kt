@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -64,6 +65,7 @@ import com.stradale.game.model.GameState
 import com.stradale.game.ui.AppTab
 import com.stradale.game.ui.FeedbackBanner
 import com.stradale.game.ui.StradaleViewModel
+import com.stradale.game.ui.screens.ConfigScreen
 import com.stradale.game.ui.screens.LojaScreen
 import com.stradale.game.ui.screens.MercadoScreen
 import com.stradale.game.ui.screens.OnboardingDialog
@@ -179,6 +181,15 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                     gameState = uiState.gameState,
                     initialSubTab = if (uiState.showTrophyRoadSheet) 1 else 0,
                     onClaimTrophyStage = viewModel::claimTrophyStage
+                )
+
+                AppTab.CONFIG -> ConfigScreen(
+                    gameState = uiState.gameState,
+                    onUpdateStoreName = viewModel::updateStoreName,
+                    onToggleHaptics = viewModel::toggleHaptics,
+                    onReplayOnboarding = viewModel::replayOnboarding,
+                    onRedeemCode = viewModel::redeemCode,
+                    onResetProgress = viewModel::resetProgress
                 )
             }
 
@@ -405,7 +416,8 @@ private fun StradaleBottomNavBar(
         AppTab.VENDAS to Icons.Rounded.LocalOffer,
         AppTab.MERCADO to Icons.Rounded.DirectionsCar,
         AppTab.LOJA to Icons.Rounded.Storefront,
-        AppTab.RANKING to Icons.Rounded.EmojiEvents
+        AppTab.RANKING to Icons.Rounded.EmojiEvents,
+        AppTab.CONFIG to Icons.Rounded.Settings
     )
 
     val topCurve = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
@@ -419,7 +431,7 @@ private fun StradaleBottomNavBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -439,14 +451,15 @@ private fun StradaleBottomNavBar(
                             imageVector = icon,
                             contentDescription = tab.label,
                             tint = if (selected) StradaleColors.LimeNeon else StradaleColors.TextSecondary,
-                            modifier = Modifier.size(21.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = tab.label,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                            color = if (selected) Color.White else StradaleColors.TextSecondary
+                            color = if (selected) Color.White else StradaleColors.TextSecondary,
+                            maxLines = 1
                         )
                     }
                 }
