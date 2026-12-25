@@ -373,7 +373,7 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
                     horsepower = model.horsepower,
                     bodyType = model.bodyType,
                     rarity = model.rarity,
-                    purchasePrice = model.fipePrice,
+                    purchasePrice = model.basePrice,
                     unitsInStore = units,
                     newCash = updated.cash,
                     newPatrimonio = StradaleEngine.calculatePatrimonio(updated)
