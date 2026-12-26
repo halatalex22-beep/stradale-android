@@ -617,6 +617,44 @@ object StradaleEngine {
         return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
     }
 
+    fun buyCashShopItem(state: GameState, item: com.stradale.game.model.CashShopItem): GameState? {
+        if (state.cash < item.cashCost) return null
+        val afterPay = state.copy(cash = state.cash - item.cashCost)
+        val updated = when (item) {
+            com.stradale.game.model.CashShopItem.PISTONS_SMALL ->
+                afterPay.copy(pistons = afterPay.pistons + 500)
+            com.stradale.game.model.CashShopItem.PISTONS_MEGA ->
+                afterPay.copy(pistons = afterPay.pistons + 2_000)
+            com.stradale.game.model.CashShopItem.VIP_COMBO_CASH ->
+                afterPay.copy(
+                    ipvaCount = afterPay.ipvaCount + 5,
+                    superLucroCount = afterPay.superLucroCount + 5,
+                    undoCount = afterPay.undoCount + 10
+                )
+            com.stradale.game.model.CashShopItem.IPVA_CASH ->
+                afterPay.copy(ipvaCount = afterPay.ipvaCount + 5)
+            com.stradale.game.model.CashShopItem.SUPER_LUCRO_CASH ->
+                afterPay.copy(superLucroCount = afterPay.superLucroCount + 5)
+            com.stradale.game.model.CashShopItem.MYSTERY_CRATE_CASH -> {
+                val pool = CarCatalog.cars.filter {
+                    it.rarity == CarRarity.INCOMUM || it.rarity == CarRarity.RARO || it.rarity == CarRarity.EPICO
+                }
+                val wonModel = pool.random()
+                val wonCar = OwnedCar(
+                    instanceId = "crate-cash-${UUID.randomUUID()}",
+                    modelId = wonModel.id,
+                    purchasePrice = (wonModel.basePrice * 0.72).toLong(),
+                    currentValuation = wonModel.basePrice,
+                    inCollection = false,
+                    acquiredAtMillis = System.currentTimeMillis()
+                )
+                afterPay.copy(ownedCars = listOf(wonCar) + afterPay.ownedCars)
+            }
+        }
+        val newPat = calculatePatrimonio(updated)
+        return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
+    }
+
     // --- Holding / Empresas & Faturamento ---
 
     fun businessUpgradeCost(unit: com.stradale.game.model.BusinessUnit, currentLevel: Int): Long {

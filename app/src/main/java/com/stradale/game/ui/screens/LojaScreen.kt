@@ -71,6 +71,7 @@ import com.stradale.game.data.CarCatalog
 import com.stradale.game.domain.StradaleEngine
 import com.stradale.game.model.BodyType
 import com.stradale.game.model.BoostType
+import com.stradale.game.model.CashShopItem
 import com.stradale.game.model.Employee
 import com.stradale.game.model.GameState
 import com.stradale.game.model.SaleRecord
@@ -86,6 +87,7 @@ fun LojaScreen(
     gameState: GameState,
     onHireEmployee: (String) -> Unit,
     onBuyBoost: (BoostType) -> Unit,
+    onBuyCashShopItem: (CashShopItem) -> Unit,
     onActivateCarPass: (payWithPistons: Boolean) -> Unit,
     onBuyOrUpgradeBusiness: (String) -> Unit,
     onTuneCar: (ownedCarId: String, upgrade: TuningUpgrade) -> Unit,
@@ -167,6 +169,7 @@ fun LojaScreen(
             2 -> LojaOficinaTab(
                 gameState = gameState,
                 onBuyBoost = onBuyBoost,
+                onBuyCashShopItem = onBuyCashShopItem,
                 onActivateCarPass = onActivateCarPass
             )
             3 -> LojaTuningTab(
@@ -495,8 +498,11 @@ private fun LojaEquipeTab(
 private fun LojaOficinaTab(
     gameState: GameState,
     onBuyBoost: (BoostType) -> Unit,
+    onBuyCashShopItem: (CashShopItem) -> Unit,
     onActivateCarPass: (payWithPistons: Boolean) -> Unit
 ) {
+    var shopMode by remember { mutableIntStateOf(0) } // 0 = Com Dinheiro (R$), 1 = Com Pistões
+
     val crate = BoostType.MYSTERY_CRATE
     val canAffordCrate = gameState.pistons >= crate.pistonsCost
     val regularPacks = listOf(
@@ -504,6 +510,14 @@ private fun LojaOficinaTab(
         BoostType.SUPER_LUCRO_PACK,
         BoostType.UNDO_PACK,
         BoostType.CASH_PACK
+    )
+    val cashCrate = CashShopItem.MYSTERY_CRATE_CASH
+    val cashPacks = listOf(
+        CashShopItem.PISTONS_MEGA,
+        CashShopItem.PISTONS_SMALL,
+        CashShopItem.VIP_COMBO_CASH,
+        CashShopItem.IPVA_CASH,
+        CashShopItem.SUPER_LUCRO_CASH
     )
 
     LazyColumn(
@@ -617,7 +631,9 @@ private fun LojaOficinaTab(
                                 contentPadding = PaddingValues(horizontal = 8.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFFFACC15),
-                                    contentColor = Color(0xFF1C1917)
+                                    contentColor = Color(0xFF1C1917),
+                                    disabledContainerColor = Color.White.copy(alpha = 0.14f),
+                                    disabledContentColor = Color.White.copy(alpha = 0.72f)
                                 )
                             ) {
                                 Image(
@@ -638,7 +654,9 @@ private fun LojaOficinaTab(
                                 contentPadding = PaddingValues(horizontal = 8.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = StradaleColors.LimeNeon,
-                                    contentColor = StradaleColors.DeepEmerald
+                                    contentColor = StradaleColors.DeepEmerald,
+                                    disabledContainerColor = Color.White.copy(alpha = 0.16f),
+                                    disabledContentColor = Color.White.copy(alpha = 0.78f)
                                 )
                             ) {
                                 Text("Ativar · R$ 5 mi", fontWeight = FontWeight.Black, fontSize = 12.sp)
@@ -649,7 +667,7 @@ private fun LojaOficinaTab(
             }
         }
 
-        // Pistões Balance & Inventory Hero Banner
+        // Unified Wallet Banner (Cash + Pistons + Boost Inventory)
         item {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -660,33 +678,32 @@ private fun LojaOficinaTab(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                shape = CircleShape,
-                                color = StradaleColors.LimeNeon.copy(alpha = 0.16f),
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.ic_stradale_piston),
-                                        contentDescription = "Pistões",
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text("SEU SALDO NA OFICINA", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.65f))
-                                Text(
-                                    text = "${CurrencyFormatter.formatNumber(gameState.pistons)} Pistões",
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 20.sp,
-                                    color = StradaleColors.LimeNeon
-                                )
-                            }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("CAIXA DISPONÍVEL", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.65f))
+                            Text(
+                                text = CurrencyFormatter.formatCompactBrl(gameState.cash),
+                                fontWeight = FontWeight.Black,
+                                fontSize = 19.sp,
+                                color = Color.White
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(32.dp)
+                                .background(Color.White.copy(alpha = 0.16f))
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("SEUS PISTÕES", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.65f))
+                            Text(
+                                text = "${CurrencyFormatter.formatNumber(gameState.pistons)} Pistões",
+                                fontWeight = FontWeight.Black,
+                                fontSize = 19.sp,
+                                color = StradaleColors.LimeNeon
+                            )
                         }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
@@ -702,106 +719,261 @@ private fun LojaOficinaTab(
             }
         }
 
-        // Featured Mystery Car Crate Card
+        // Currency Switcher: Com Dinheiro (R$) vs Com Pistões
         item {
-            Card(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
+                Surface(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF064E3B), Color(0xFF0F766E))))
-                        .padding(16.dp)
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { shopMode = 0 },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (shopMode == 0) StradaleColors.DeepEmerald else Color.White,
+                    border = BorderStroke(1.5.dp, if (shopMode == 0) StradaleColors.LimeNeon else StradaleColors.Divider),
+                    shadowElevation = if (shopMode == 0) 3.dp else 1.dp
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.padding(vertical = 11.dp, horizontal = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color.White.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, StradaleColors.LimeNeon.copy(alpha = 0.45f)),
-                            modifier = Modifier.size(58.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.ic_boost_crate),
-                                    contentDescription = crate.title,
-                                    modifier = Modifier.size(38.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = StradaleColors.LimeNeon
-                            ) {
-                                Text(
-                                    text = "DESTAQUE · SORTEIO",
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = StradaleColors.DeepEmerald
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = crate.title,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp,
-                                color = Color.White
-                            )
-                            Text(
-                                text = crate.description,
-                                fontSize = 11.5.sp,
-                                color = Color.White.copy(alpha = 0.82f)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(
-                            onClick = { onBuyBoost(crate) },
-                            enabled = canAffordCrate,
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = StradaleColors.LimeNeon,
-                                contentColor = StradaleColors.DeepEmerald
-                            )
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_stradale_piston),
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("${crate.pistonsCost}", fontWeight = FontWeight.Black, fontSize = 13.sp)
-                        }
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_stradale_cash),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Com Dinheiro (R$)",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (shopMode == 0) StradaleColors.LimeNeon else StradaleColors.TextPrimary
+                        )
+                    }
+                }
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { shopMode = 1 },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (shopMode == 1) StradaleColors.DeepEmerald else Color.White,
+                    border = BorderStroke(1.5.dp, if (shopMode == 1) StradaleColors.LimeNeon else StradaleColors.Divider),
+                    shadowElevation = if (shopMode == 1) 3.dp else 1.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(vertical = 11.dp, horizontal = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_stradale_piston),
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Com Pistões",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (shopMode == 1) StradaleColors.LimeNeon else StradaleColors.TextPrimary
+                        )
                     }
                 }
             }
         }
 
-        // Regular Boost & Cash Pack Cards with Custom Colorful Vectors
-        items(regularPacks) { boost ->
-            val (iconRes, badgeBg, tagText) = when (boost) {
-                BoostType.IPVA_PACK -> Triple(R.drawable.ic_boost_ipva, Color(0xFFDCFCE7), "+15% FECHAMENTO")
-                BoostType.SUPER_LUCRO_PACK -> Triple(R.drawable.ic_boost_super_lucro, Color(0xFFFEF3C7), "LUCRO 1,5×")
-                BoostType.UNDO_PACK -> Triple(R.drawable.ic_boost_undo, Color(0xFFDBEAFE), "10× RECUPERAR")
-                BoostType.CASH_PACK -> Triple(R.drawable.ic_stradale_cash, Color(0xFFD1FAE5), "+R$ 150 MIL")
-                BoostType.MYSTERY_CRATE -> Triple(R.drawable.ic_boost_crate, Color(0xFFFEF3C7), "CARRO SURPRESA")
+        if (shopMode == 0) {
+            // Featured Mystery Car Crate (Pay with Cash R$)
+            item {
+                val canAffordCashCrate = gameState.cash >= cashCrate.cashCost
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF064E3B), Color(0xFF0F766E))))
+                            .padding(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.shop_3d_crate),
+                                contentDescription = cashCrate.title,
+                                modifier = Modifier.size(64.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = StradaleColors.LimeNeon
+                                ) {
+                                    Text(
+                                        text = cashCrate.tagText,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = StradaleColors.DeepEmerald
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = cashCrate.title,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.sp,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = cashCrate.description,
+                                    fontSize = 11.5.sp,
+                                    color = Color.White.copy(alpha = 0.84f)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = { onBuyCashShopItem(cashCrate) },
+                                enabled = canAffordCashCrate,
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 9.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = StradaleColors.LimeNeon,
+                                    contentColor = StradaleColors.DeepEmerald,
+                                    disabledContainerColor = Color.White.copy(alpha = 0.16f),
+                                    disabledContentColor = Color.White.copy(alpha = 0.72f)
+                                )
+                            ) {
+                                Text(
+                                    text = CurrencyFormatter.formatCompactBrl(cashCrate.cashCost),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
             }
-            BoostRichCard(
-                boost = boost,
-                iconRes = iconRes,
-                badgeBg = badgeBg,
-                tagText = tagText,
-                canAfford = gameState.pistons >= boost.pistonsCost,
-                onBuy = { onBuyBoost(boost) }
-            )
+
+            // Cash Shop Packs (Pistões + Combo VIP + Boosts with 3D icons)
+            items(cashPacks) { item ->
+                val iconRes = when (item) {
+                    CashShopItem.PISTONS_MEGA -> R.drawable.shop_3d_pistons_mega
+                    CashShopItem.PISTONS_SMALL -> R.drawable.shop_3d_pistons_pack
+                    CashShopItem.VIP_COMBO_CASH -> R.drawable.shop_3d_vip_crown
+                    CashShopItem.IPVA_CASH -> R.drawable.shop_3d_ipva
+                    CashShopItem.SUPER_LUCRO_CASH -> R.drawable.shop_3d_super_lucro
+                    CashShopItem.MYSTERY_CRATE_CASH -> R.drawable.shop_3d_crate
+                }
+                CashShopRichCard(
+                    item = item,
+                    iconRes = iconRes,
+                    canAfford = gameState.cash >= item.cashCost,
+                    onBuy = { onBuyCashShopItem(item) }
+                )
+            }
+        } else {
+            // Featured Mystery Car Crate Card (Pay with Pistons)
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF064E3B), Color(0xFF0F766E))))
+                            .padding(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.shop_3d_crate),
+                                contentDescription = crate.title,
+                                modifier = Modifier.size(64.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = StradaleColors.LimeNeon
+                                ) {
+                                    Text(
+                                        text = "DESTAQUE · SORTEIO",
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = StradaleColors.DeepEmerald
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = crate.title,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.sp,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = crate.description,
+                                    fontSize = 11.5.sp,
+                                    color = Color.White.copy(alpha = 0.84f)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = { onBuyBoost(crate) },
+                                enabled = canAffordCrate,
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = StradaleColors.LimeNeon,
+                                    contentColor = StradaleColors.DeepEmerald,
+                                    disabledContainerColor = Color.White.copy(alpha = 0.16f),
+                                    disabledContentColor = Color.White.copy(alpha = 0.72f)
+                                )
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_stradale_piston),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("${crate.pistonsCost}", fontWeight = FontWeight.Black, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Regular Boost & Cash Pack Cards with Glossy 3D Icons
+            items(regularPacks) { boost ->
+                val (iconRes, badgeBg, tagText) = when (boost) {
+                    BoostType.IPVA_PACK -> Triple(R.drawable.shop_3d_ipva, Color(0xFFDCFCE7), "+15% FECHAMENTO")
+                    BoostType.SUPER_LUCRO_PACK -> Triple(R.drawable.shop_3d_super_lucro, Color(0xFFFEF3C7), "LUCRO 1,5×")
+                    BoostType.UNDO_PACK -> Triple(R.drawable.shop_3d_undo, Color(0xFFDBEAFE), "10× RECUPERAR")
+                    BoostType.CASH_PACK -> Triple(R.drawable.shop_3d_cash_case, Color(0xFFD1FAE5), "+R$ 150 MIL")
+                    BoostType.MYSTERY_CRATE -> Triple(R.drawable.shop_3d_crate, Color(0xFFFEF3C7), "CARRO SURPRESA")
+                }
+                BoostRichCard(
+                    boost = boost,
+                    iconRes = iconRes,
+                    badgeBg = badgeBg,
+                    tagText = tagText,
+                    canAfford = gameState.pistons >= boost.pistonsCost,
+                    onBuy = { onBuyBoost(boost) }
+                )
+            }
         }
     }
 }
@@ -1244,13 +1416,13 @@ private fun BoostRichCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(horizontal = 13.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
                 painter = painterResource(id = iconRes),
                 contentDescription = boost.title,
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(58.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -1280,7 +1452,12 @@ private fun BoostRichCard(
                 enabled = canAfford,
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = StradaleColors.DeepEmerald)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = StradaleColors.DeepEmerald,
+                    contentColor = StradaleColors.LimeNeon,
+                    disabledContainerColor = Color(0xFFE5ECE9),
+                    disabledContentColor = Color(0xFF6B7C75)
+                )
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_stradale_piston),
@@ -1288,7 +1465,77 @@ private fun BoostRichCard(
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(5.dp))
-                Text("${boost.pistonsCost}", fontWeight = FontWeight.Black, fontSize = 13.sp, color = StradaleColors.LimeNeon)
+                Text("${boost.pistonsCost}", fontWeight = FontWeight.Black, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CashShopRichCard(
+    item: CashShopItem,
+    @DrawableRes iconRes: Int,
+    canAfford: Boolean,
+    onBuy: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, StradaleColors.Divider),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 13.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = item.title,
+                modifier = Modifier.size(58.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.tagText,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.5.sp,
+                    color = StradaleColors.RacingGreen
+                )
+                Text(
+                    text = item.title,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 14.5.sp,
+                    color = StradaleColors.TextPrimary
+                )
+                Text(
+                    text = item.description,
+                    fontSize = 11.5.sp,
+                    color = StradaleColors.TextSecondary,
+                    maxLines = 2
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = onBuy,
+                enabled = canAfford,
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 9.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = StradaleColors.RacingGreen,
+                    contentColor = Color.White,
+                    disabledContainerColor = Color(0xFFE5ECE9),
+                    disabledContentColor = Color(0xFF6B7C75)
+                )
+            ) {
+                Text(
+                    text = CurrencyFormatter.formatCompactBrl(item.cashCost),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 12.sp
+                )
             }
         }
     }

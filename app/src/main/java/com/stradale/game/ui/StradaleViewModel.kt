@@ -466,6 +466,41 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         showFeedback("${boostType.title} adquirido!", true)
     }
 
+    fun buyCashShopItem(item: com.stradale.game.model.CashShopItem) {
+        val current = _uiState.value.gameState
+        val updated = StradaleEngine.buyCashShopItem(current, item)
+        if (updated == null) {
+            showFeedback("Caixa insuficiente (${CurrencyFormatter.formatCompactBrl(item.cashCost)} necessários).", false)
+            return
+        }
+        persistAndUpdate(updated)
+        if (item == com.stradale.game.model.CashShopItem.MYSTERY_CRATE_CASH) {
+            val wonCar = updated.ownedCars.firstOrNull()
+            val wonModel = wonCar?.let { CarCatalog.findById(it.modelId) }
+            if (wonModel != null) {
+                val units = updated.ownedCars.count { !it.inCollection && it.modelId == wonModel.id }
+                _uiState.update {
+                    it.copy(
+                        purchaseResultOverlay = PurchaseResultOverlay(
+                            carModelId = wonModel.id,
+                            carName = wonModel.name,
+                            year = wonModel.year,
+                            horsepower = wonModel.horsepower,
+                            bodyType = wonModel.bodyType,
+                            rarity = wonModel.rarity,
+                            purchasePrice = item.cashCost,
+                            unitsInStore = units,
+                            newCash = updated.cash,
+                            newPatrimonio = StradaleEngine.calculatePatrimonio(updated)
+                        )
+                    )
+                }
+                return
+            }
+        }
+        showFeedback("${item.title} adquirido com sucesso!", true)
+    }
+
     fun claimTrophyStage(stageNumber: Int) {
         val current = _uiState.value.gameState
         val updated = StradaleEngine.claimTrophyStage(current, stageNumber) ?: return

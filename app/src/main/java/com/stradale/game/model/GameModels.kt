@@ -246,6 +246,50 @@ enum class BoostType(val title: String, val description: String, val pistonsCost
     MYSTERY_CRATE("Caixa Misteriosa de Carro", "Ganhe um carro Incomum, Raro ou Épico no estoque", 800, 1)
 }
 
+enum class CashShopItem(
+    val title: String,
+    val description: String,
+    val tagText: String,
+    val cashCost: Long
+) {
+    PISTONS_SMALL(
+        "Pacote +500 Pistões",
+        "Converta saldo do caixa em Pistões para a oficina e sorteios",
+        "RECARGA · +500 PISTÕES",
+        150_000L
+    ),
+    PISTONS_MEGA(
+        "Baú +2.000 Pistões",
+        "Super pacote de Pistões com 17% de desconto no valor unitário",
+        "MELHOR OFERTA · -17%",
+        500_000L
+    ),
+    MYSTERY_CRATE_CASH(
+        "Caixa Misteriosa de Carro",
+        "Sorteie um carro Incomum, Raro ou Épico pagando em dinheiro",
+        "SORTEIO · COM DINHEIRO",
+        260_000L
+    ),
+    VIP_COMBO_CASH(
+        "Combo Vendedor VIP",
+        "Receba 5× IPVA Pago + 5× Super Lucro + 10× Voltar de uma vez",
+        "COMBO COMPLETO · 20 BOOSTS",
+        220_000L
+    ),
+    IPVA_CASH(
+        "Pacote 5× IPVA Pago",
+        "+15% de chance de fechar cada negociação no caixa",
+        "+15% FECHAMENTO",
+        75_000L
+    ),
+    SUPER_LUCRO_CASH(
+        "Pacote 5× Super Lucro",
+        "Multiplica o lucro líquido das suas vendas por 1,5×",
+        "LUCRO 1,5×",
+        120_000L
+    )
+}
+
 sealed class ProposalOutcome {
     data class Accepted(
         val updatedState: GameState,
