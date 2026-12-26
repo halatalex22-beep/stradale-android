@@ -10,6 +10,8 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -32,8 +34,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Settings
@@ -255,11 +259,11 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
 
                 AnimatedVisibility(
                     visible = uiState.feedbackBanner != null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    enter = slideInVertically { it / 2 } + fadeIn(),
+                    exit = slideOutVertically { it / 2 } + fadeOut(),
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
                     uiState.feedbackBanner?.let { banner ->
                         FeedbackToast(
@@ -636,23 +640,35 @@ private fun FeedbackToast(
 ) {
     Surface(
         modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(99.dp))
             .clickable(onClick = onDismiss),
-        shape = RoundedCornerShape(14.dp),
-        color = if (banner.isPositive) StradaleColors.DeepEmerald else StradaleColors.RejectRed,
+        shape = RoundedCornerShape(99.dp),
+        color = if (banner.isPositive) Color(0xFF042F25) else Color(0xFF991B1B),
         border = BorderStroke(
             1.dp,
-            if (banner.isPositive) StradaleColors.MintAccent.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.3f)
+            if (banner.isPositive) StradaleColors.LimeNeon.copy(alpha = 0.6f) else Color(0xFFFCA5A5).copy(alpha = 0.6f)
         ),
-        shadowElevation = 8.dp
+        shadowElevation = 10.dp
     ) {
-        Text(
-            text = banner.message,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            color = Color.White,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 13.sp
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (banner.isPositive) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                contentDescription = null,
+                tint = if (banner.isPositive) StradaleColors.LimeNeon else Color(0xFFFCA5A5),
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = banner.message,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.5.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
