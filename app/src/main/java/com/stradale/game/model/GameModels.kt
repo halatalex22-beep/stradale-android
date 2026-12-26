@@ -142,7 +142,8 @@ data class GameState(
     val customPhotoPath: String? = null,
     val googleBonusClaimed: Boolean = false,
     val activeChats: List<NegotiationChat> = emptyList(),
-    val showraceWins: Int = 0
+    val showraceWins: Int = 0,
+    val hasCarPass: Boolean = false
 )
 
 @Serializable

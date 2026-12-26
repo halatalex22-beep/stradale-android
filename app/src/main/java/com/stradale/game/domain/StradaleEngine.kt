@@ -575,4 +575,38 @@ object StradaleEngine {
         val newPat = calculatePatrimonio(updated)
         return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
     }
+
+    const val CAR_PASS_PISTONS_COST = 2_500
+    const val CAR_PASS_CASH_COST = 5_000_000L
+
+    fun activateCarPass(state: GameState, payWithPistons: Boolean): GameState? {
+        if (state.hasCarPass) return null
+        val afterPayment = if (payWithPistons) {
+            if (state.pistons < CAR_PASS_PISTONS_COST) return null
+            state.copy(pistons = state.pistons - CAR_PASS_PISTONS_COST)
+        } else {
+            if (state.cash < CAR_PASS_CASH_COST) return null
+            state.copy(cash = state.cash - CAR_PASS_CASH_COST)
+        }
+        val bonusCarModel = CarCatalog.findById("ferrari_purosangue")
+        val bonusCar = bonusCarModel?.let { m ->
+            OwnedCar(
+                instanceId = "carpass-${UUID.randomUUID()}",
+                modelId = m.id,
+                purchasePrice = (m.basePrice * 0.70).toLong(),
+                currentValuation = m.basePrice,
+                inCollection = false,
+                acquiredAtMillis = System.currentTimeMillis()
+            )
+        }
+        val updated = afterPayment.copy(
+            hasCarPass = true,
+            ipvaCount = afterPayment.ipvaCount + 10,
+            superLucroCount = afterPayment.superLucroCount + 10,
+            undoCount = afterPayment.undoCount + 10,
+            ownedCars = if (bonusCar != null) listOf(bonusCar) + afterPayment.ownedCars else afterPayment.ownedCars
+        )
+        val newPat = calculatePatrimonio(updated)
+        return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
+    }
 }

@@ -9,9 +9,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -84,6 +86,7 @@ fun LojaScreen(
     gameState: GameState,
     onHireEmployee: (String) -> Unit,
     onBuyBoost: (BoostType) -> Unit,
+    onActivateCarPass: (payWithPistons: Boolean) -> Unit,
     onTuneCar: (ownedCarId: String, upgrade: TuningUpgrade) -> Unit,
     onCompleteShowrace: (event: ShowraceEvent, won: Boolean) -> Unit,
     onUpdateStoreName: (String) -> Unit,
@@ -105,7 +108,7 @@ fun LojaScreen(
             .fillMaxSize()
             .background(StradaleColors.Background)
     ) {
-        // Scrollable Segmented Sub-Tab Bar (Visão Geral / Tuning / Showrace / Equipe / Oficina)
+        // Scrollable Segmented Sub-Tab Bar (Painel / Shop & Pass / Tuning / Showrace / Equipe)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -114,11 +117,11 @@ fun LojaScreen(
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             val tabs = listOf(
-                "Visão Geral",
+                "Painel",
+                if (gameState.hasCarPass) "Shop · VIP" else "Shop & Pass",
                 "Tuning",
                 "Showrace",
-                "Equipe (${gameState.hiredEmployeeIds.size}/4)",
-                "Oficina"
+                "Equipe (${gameState.hiredEmployeeIds.size}/4)"
             )
             tabs.forEachIndexed { idx, label ->
                 val active = selectedSubTab == idx
@@ -154,23 +157,24 @@ fun LojaScreen(
                 growthPct = growthPct,
                 onRenameClick = { showRenameDialog = true }
             )
-            1 -> LojaTuningTab(
+            1 -> LojaOficinaTab(
+                gameState = gameState,
+                onBuyBoost = onBuyBoost,
+                onActivateCarPass = onActivateCarPass
+            )
+            2 -> LojaTuningTab(
                 gameState = gameState,
                 onTuneCar = onTuneCar
             )
-            2 -> LojaShowraceTab(
+            3 -> LojaShowraceTab(
                 gameState = gameState,
                 onCompleteShowrace = onCompleteShowrace
             )
-            3 -> LojaEquipeTab(
+            else -> LojaEquipeTab(
                 gameState = gameState,
                 passivePerMin = passivePerMin,
                 employeeBonus = employeeBonus,
                 onHireEmployee = onHireEmployee
-            )
-            else -> LojaOficinaTab(
-                gameState = gameState,
-                onBuyBoost = onBuyBoost
             )
         }
     }
@@ -323,35 +327,45 @@ private fun LojaOverviewTab(
             }
         }
 
-        // Rich KPI Tiles Row
+        // Rich KPI Tiles Row (strictly equal height)
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 RichKpiCard(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     iconRes = R.drawable.ic_stradale_trophy,
                     badgeBg = Color(0xFFFEF3C7),
                     label = "Vendas",
                     value = "${gameState.totalSales}",
+                    subValue = "Nível $level",
                     valueColor = StradaleColors.TextPrimary
                 )
                 RichKpiCard(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     iconRes = R.drawable.ic_stradale_cash,
                     badgeBg = Color(0xFFDCFCE7),
                     label = "Lucro Total",
                     value = CurrencyFormatter.formatCompactBrl(gameState.totalProfit),
+                    subValue = "${gameState.showraceWins} vitórias",
                     valueColor = StradaleColors.AcceptGreen
                 )
                 RichKpiCard(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     iconRes = R.drawable.ic_stradale_patrimonio,
                     badgeBg = Color(0xFFE0F2FE),
                     label = "Equipe",
                     value = "+$employeeBonus%",
-                    subValue = if (passivePerMin > 0L) "${CurrencyFormatter.formatCompactBrl(passivePerMin)}/m" else null,
+                    subValue = if (passivePerMin > 0L) "${CurrencyFormatter.formatCompactBrl(passivePerMin)}/m" else "Sem renda/m",
                     valueColor = StradaleColors.RacingGreen
                 )
             }
@@ -473,7 +487,8 @@ private fun LojaEquipeTab(
 @Composable
 private fun LojaOficinaTab(
     gameState: GameState,
-    onBuyBoost: (BoostType) -> Unit
+    onBuyBoost: (BoostType) -> Unit,
+    onActivateCarPass: (payWithPistons: Boolean) -> Unit
 ) {
     val crate = BoostType.MYSTERY_CRATE
     val canAffordCrate = gameState.pistons >= crate.pistonsCost
@@ -489,6 +504,144 @@ private fun LojaOficinaTab(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // STRADALE CAR PASS VIP Hero Showcase Card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF1A1205), Color(0xFF3F2B08), Color(0xFF03261E))
+                            )
+                        )
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = Color(0xFFFACC15)
+                            ) {
+                                Text(
+                                    text = if (gameState.hasCarPass) "STRADALE CAR PASS · ATIVO ✓" else "STRADALE CAR PASS · EXCLUSIVO",
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFF1C1917)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Pacote Purosangue VIP",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Ferrari Purosangue no estoque + 10× IPVA + 10× Super Lucro + 10× Voltar",
+                                fontSize = 11.5.sp,
+                                color = Color.White.copy(alpha = 0.82f)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(106.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(6.dp)) {
+                            CarIllustration(
+                                modelId = "ferrari_purosangue",
+                                bodyType = BodyType.SUV,
+                                contentDescription = "Ferrari Purosangue",
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    if (gameState.hasCarPass) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = StradaleColors.LimeNeon.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, StradaleColors.LimeNeon)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = StradaleColors.LimeNeon, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Car Pass VIP Ativado na sua Loja!", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = StradaleColors.LimeNeon)
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { onActivateCarPass(true) },
+                                enabled = gameState.pistons >= StradaleEngine.CAR_PASS_PISTONS_COST,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFFACC15),
+                                    contentColor = Color(0xFF1C1917)
+                                )
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_stradale_piston),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text("2.500 Pistões", fontWeight = FontWeight.Black, fontSize = 12.sp)
+                            }
+                            Button(
+                                onClick = { onActivateCarPass(false) },
+                                enabled = gameState.cash >= StradaleEngine.CAR_PASS_CASH_COST,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = StradaleColors.LimeNeon,
+                                    contentColor = StradaleColors.DeepEmerald
+                                )
+                            ) {
+                                Text("Ativar · R$ 5 mi", fontWeight = FontWeight.Black, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Pistões Balance & Inventory Hero Banner
         item {
             Surface(

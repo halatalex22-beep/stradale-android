@@ -219,6 +219,7 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                         gameState = uiState.gameState,
                         onHireEmployee = viewModel::hireEmployee,
                         onBuyBoost = viewModel::buyBoost,
+                        onActivateCarPass = viewModel::activateCarPass,
                         onTuneCar = viewModel::tuneCar,
                         onCompleteShowrace = viewModel::recordShowraceResult,
                         onUpdateStoreName = viewModel::updateStoreName,

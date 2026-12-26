@@ -504,6 +504,46 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun activateCarPass(payWithPistons: Boolean) {
+        val current = _uiState.value.gameState
+        if (current.hasCarPass) {
+            showFeedback("Seu STRADALE CAR PASS já está ativo!", true)
+            return
+        }
+        val updated = StradaleEngine.activateCarPass(current, payWithPistons)
+        if (updated == null) {
+            val needed = if (payWithPistons) {
+                "${CurrencyFormatter.formatNumber(StradaleEngine.CAR_PASS_PISTONS_COST)} Pistões"
+            } else {
+                CurrencyFormatter.formatCompactBrl(StradaleEngine.CAR_PASS_CASH_COST)
+            }
+            showFeedback("Saldo insuficiente para o Car Pass ($needed necessários).", false)
+            return
+        }
+        persistAndUpdate(updated)
+        val purosangue = CarCatalog.findById("ferrari_purosangue")
+        if (purosangue != null) {
+            val units = updated.ownedCars.count { !it.inCollection && it.modelId == purosangue.id }
+            _uiState.update {
+                it.copy(
+                    purchaseResultOverlay = PurchaseResultOverlay(
+                        carModelId = purosangue.id,
+                        carName = purosangue.name,
+                        year = purosangue.year,
+                        horsepower = purosangue.horsepower,
+                        bodyType = purosangue.bodyType,
+                        rarity = purosangue.rarity,
+                        purchasePrice = 0L,
+                        unitsInStore = units,
+                        newCash = updated.cash,
+                        newPatrimonio = StradaleEngine.calculatePatrimonio(updated)
+                    )
+                )
+            }
+        }
+        showFeedback("STRADALE CAR PASS ativado! Ferrari Purosangue + 10× Boosts liberados!", true)
+    }
+
     fun updateStoreName(newName: String) {
         val trimmed = newName.trim().take(28)
         if (trimmed.isEmpty()) return
