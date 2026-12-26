@@ -461,13 +461,15 @@ private fun SwipeableCustomerCard(
                             }
                         }
 
-                        // Stradale-styled Voltar pill (always clickable so user gets instant feedback)
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        // Stradale-styled compact horizontal Voltar pill
                         val undoReady = canUndo && gameState.undoCount > 0
                         Surface(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(99.dp))
                                 .clickable(onClick = onUndo),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(99.dp),
                             color = if (undoReady) StradaleColors.DeepEmerald else Color.White,
                             border = BorderStroke(
                                 width = if (undoReady) 1.5.dp else 1.dp,
@@ -476,27 +478,36 @@ private fun SwipeableCustomerCard(
                             shadowElevation = if (undoReady) 3.dp else 1.dp
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Image(
                                     painter = painterResource(id = R.drawable.ic_boost_undo),
                                     contentDescription = "Voltar",
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Column(horizontalAlignment = Alignment.Start) {
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "Voltar",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (undoReady) Color.White else StradaleColors.TextPrimary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(99.dp),
+                                    color = if (undoReady) StradaleColors.LimeNeon else Color(0xFFDBEAFE)
+                                ) {
                                     Text(
-                                        text = "Voltar",
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = if (undoReady) Color.White else StradaleColors.TextPrimary
-                                    )
-                                    Text(
-                                        text = "${gameState.undoCount}×",
+                                        text = "${gameState.undoCount}",
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Black,
-                                        color = if (undoReady) StradaleColors.LimeNeon else Color(0xFF1D4ED8)
+                                        color = if (undoReady) StradaleColors.DeepEmerald else Color(0xFF1D4ED8),
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
