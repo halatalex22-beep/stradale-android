@@ -66,7 +66,11 @@ data class CustomerOffer(
     val trustTitle: String,
     val defaultRiskPercent: Int,
     val baseOfferPrice: Long,
-    val maxWillingPrice: Long
+    val maxWillingPrice: Long,
+    val paymentMethod: String = "PIX à vista",
+    val tradeInModelId: String? = null,
+    val tradeInModelName: String? = null,
+    val tradeInAllowance: Long = 0L
 )
 
 @Serializable

@@ -232,7 +232,10 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         car: OwnedCar,
         askingPrice: Long,
         useIpva: Boolean,
-        useSuperLucro: Boolean
+        useSuperLucro: Boolean,
+        extraChanceBonus: Int = 0,
+        reduceDefaultRisk: Boolean = false,
+        acceptTradeIn: Boolean = false
     ) {
         val currentGame = _uiState.value.gameState
         val applyIpva = useIpva && currentGame.ipvaCount > 0
@@ -245,7 +248,10 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
             car = car,
             askingPrice = askingPrice,
             useIpva = useIpva,
-            useSuperLucro = useSuperLucro
+            useSuperLucro = useSuperLucro,
+            extraChanceBonus = extraChanceBonus,
+            reduceDefaultRisk = reduceDefaultRisk,
+            acceptTradeIn = acceptTradeIn
         )
 
         when (outcome) {

@@ -130,6 +130,29 @@ object StradaleEngine {
             else -> "Alto risco" to 10
         }
 
+        val ownedMatch = state.ownedCars.firstOrNull { !it.inCollection && it.modelId == targetModel.id }
+        val effectiveBase = ownedMatch?.currentValuation?.coerceAtLeast(targetModel.basePrice) ?: targetModel.basePrice
+
+        // ~35% of customers bring a cheaper car as a Trade-In ("Troca + PIX")
+        val tradeCandidates = CarCatalog.cars.filter {
+            it.id != targetModel.id && it.basePrice <= (effectiveBase * 0.72).toLong()
+        }
+        val rollPayment = random.nextInt(100)
+        val tradeInCar = if (tradeCandidates.isNotEmpty() && rollPayment < 35) {
+            tradeCandidates[random.nextInt(tradeCandidates.size)]
+        } else null
+
+        val paymentMethod = when {
+            tradeInCar != null -> "Troca + PIX"
+            rollPayment < 68 -> "PIX à vista"
+            else -> "Financiamento"
+        }
+        val financingBump = if (paymentMethod == "Financiamento") 1.05 else 1.0
+        val scaleRatio = effectiveBase.toDouble() / targetModel.basePrice.coerceAtLeast(1L).toDouble()
+        val adjustedBaseOffer = (((baseOffer * scaleRatio * financingBump) / 500.0).roundToLong() * 500L)
+        val adjustedMaxWilling = (((adjustedBaseOffer * 1.24) / 500.0).roundToLong() * 500L)
+        val tradeAllowance = tradeInCar?.let { ((it.basePrice * 0.84) / 500.0).roundToLong() * 500L } ?: 0L
+
         return CustomerOffer(
             id = UUID.randomUUID().toString(),
             name = customerName,
@@ -142,8 +165,12 @@ object StradaleEngine {
             marketMarginSubtitle = marginSubtitle,
             trustTitle = trustTitle,
             defaultRiskPercent = riskPercent,
-            baseOfferPrice = max(5_000L, baseOffer),
-            maxWillingPrice = max(baseOffer + 2_000L, maxWilling)
+            baseOfferPrice = max(5_000L, adjustedBaseOffer),
+            maxWillingPrice = max(adjustedBaseOffer + 2_000L, adjustedMaxWilling),
+            paymentMethod = paymentMethod,
+            tradeInModelId = tradeInCar?.id,
+            tradeInModelName = tradeInCar?.name,
+            tradeInAllowance = tradeAllowance
         )
     }
 
@@ -181,24 +208,28 @@ object StradaleEngine {
         askingPrice: Long,
         useIpva: Boolean,
         useSuperLucro: Boolean,
+        extraChanceBonus: Int = 0,
+        reduceDefaultRisk: Boolean = false,
+        acceptTradeIn: Boolean = false,
         random: Random = Random.Default,
         nowMillis: Long = System.currentTimeMillis()
     ): ProposalOutcome {
         val applyIpva = useIpva && state.ipvaCount > 0
         val applySuperLucro = useSuperLucro && state.superLucroCount > 0
 
-        val closingChance = calculateClosingChance(
+        val closingChance = (calculateClosingChance(
             offer = offer,
             askingPrice = askingPrice,
             useIpva = applyIpva,
             employeeBonusPercent = employeeClosingBonus(state)
-        )
+        ) + extraChanceBonus).coerceIn(8, 98)
 
         val nextIpva = if (applyIpva) state.ipvaCount - 1 else state.ipvaCount
         val nextSuperLucro = if (applySuperLucro) state.superLucroCount - 1 else state.superLucroCount
 
-        // Check calote (default) risk first if customer has risk > 0
-        if (offer.defaultRiskPercent > 0 && random.nextInt(100) < offer.defaultRiskPercent) {
+        // Check calote (default) risk first if customer has risk > 0 (Laudo Cautelar halves risk)
+        val effectiveRisk = if (reduceDefaultRisk) offer.defaultRiskPercent / 2 else offer.defaultRiskPercent
+        if (effectiveRisk > 0 && random.nextInt(100) < effectiveRisk) {
             val penalty = (car.purchasePrice * 0.08).roundToLong().coerceAtMost(state.cash)
             val updated = state.copy(
                 cash = max(0L, state.cash - penalty),
@@ -216,7 +247,7 @@ object StradaleEngine {
             )
             return ProposalOutcome.Rejected(
                 updatedState = updated,
-                reason = "${offer.name} achou o valor alto demais e encerrou a negociação."
+                reason = "${offer.name} achou o valor alto demais e foi para o Chat esperando uma contraproposta."
             )
         }
 
@@ -227,9 +258,31 @@ object StradaleEngine {
             0L
         }
         val finalProfit = rawProfit + bonusProfit
-        val cashReceived = askingPrice + bonusProfit
+        val totalDealValue = askingPrice + bonusProfit
+
+        val tradeInModel = if (acceptTradeIn && offer.tradeInModelId != null) {
+            CarCatalog.findById(offer.tradeInModelId)
+        } else null
+
+        val cashReceived = if (tradeInModel != null) {
+            (totalDealValue - offer.tradeInAllowance).coerceAtLeast(0L)
+        } else {
+            totalDealValue
+        }
+
+        val tradeInOwnedCar = tradeInModel?.let { tm ->
+            OwnedCar(
+                instanceId = "tradein-${UUID.randomUUID()}",
+                modelId = tm.id,
+                purchasePrice = offer.tradeInAllowance.coerceAtLeast(1_000L),
+                currentValuation = tm.basePrice,
+                inCollection = false,
+                acquiredAtMillis = nowMillis
+            )
+        }
 
         val remainingCars = state.ownedCars.filterNot { it.instanceId == car.instanceId }
+        val updatedGarage = if (tradeInOwnedCar != null) listOf(tradeInOwnedCar) + remainingCars else remainingCars
         val newSales = state.totalSales + 1
         val trophiesEarned = if (offer.isSpecialVip) 3 else 1
 
@@ -240,7 +293,7 @@ object StradaleEngine {
             id = UUID.randomUUID().toString(),
             carName = CarCatalog.findById(car.modelId)?.name ?: offer.requestedModelName,
             customerName = offer.name,
-            salePrice = cashReceived,
+            salePrice = totalDealValue,
             profit = finalProfit,
             usedIpva = applyIpva,
             usedSuperLucro = applySuperLucro,
@@ -253,11 +306,11 @@ object StradaleEngine {
             ipvaCount = nextIpva,
             superLucroCount = nextSuperLucro,
             totalSales = newSales,
-            totalRevenue = state.totalRevenue + cashReceived,
+            totalRevenue = state.totalRevenue + totalDealValue,
             totalProfit = state.totalProfit + finalProfit,
             trophies = state.trophies + trophiesEarned,
             challenge50Claimed = state.challenge50Claimed || hitChallenge50,
-            ownedCars = remainingCars,
+            ownedCars = updatedGarage,
             recentSales = (listOf(record) + state.recentSales).take(20)
         )
 

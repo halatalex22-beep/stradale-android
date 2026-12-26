@@ -93,6 +93,7 @@ import com.stradale.game.ui.components.GreenVerifiedBadge
 import com.stradale.game.ui.components.SaleResultDialog
 import com.stradale.game.ui.theme.StradaleColors
 import com.stradale.game.util.CurrencyFormatter
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -113,7 +114,7 @@ fun VendasScreen(
     onCloseNegotiation: () -> Unit,
     onDismissSaleResult: () -> Unit,
     onJumpToMarket: (String) -> Unit,
-    onSubmitProposal: (CustomerOffer, OwnedCar, Long, Boolean, Boolean) -> Unit
+    onSubmitProposal: (CustomerOffer, OwnedCar, Long, Boolean, Boolean, Int, Boolean, Boolean) -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
 
@@ -536,11 +537,34 @@ private fun SwipeableCustomerCard(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "OBRIGATÓRIO PARA NEGOCIAR",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = StradaleColors.TextSecondary
-                                )
+                                val paymentBg = when {
+                                    customer.tradeInModelId != null -> Color(0xFFFEF3C7)
+                                    customer.paymentMethod == "Financiamento" -> Color(0xFFDBEAFE)
+                                    else -> Color(0xFFDCFCE7)
+                                }
+                                val paymentFg = when {
+                                    customer.tradeInModelId != null -> Color(0xFFB45309)
+                                    customer.paymentMethod == "Financiamento" -> Color(0xFF1D4ED8)
+                                    else -> Color(0xFF047857)
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = paymentBg
+                                ) {
+                                    Text(
+                                        text = if (customer.tradeInModelName != null) {
+                                            "TROCA: ${customer.tradeInModelName.take(18)}"
+                                        } else {
+                                            customer.paymentMethod.uppercase()
+                                        },
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        color = paymentFg,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                                 if (requestedModel != null) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
@@ -785,28 +809,44 @@ private fun NegotiationDialog(
     gameState: GameState,
     onDismiss: () -> Unit,
     onJumpToMarket: (String) -> Unit,
-    onSubmitProposal: (CustomerOffer, OwnedCar, Long, Boolean, Boolean) -> Unit
+    onSubmitProposal: (CustomerOffer, OwnedCar, Long, Boolean, Boolean, Int, Boolean, Boolean) -> Unit
 ) {
     val matchingCars = remember(gameState.ownedCars, customer.requestedModelId) {
         gameState.ownedCars.filter { !it.inCollection && it.modelId == customer.requestedModelId }
     }
     val selectedCar = matchingCars.firstOrNull()
     val model = CarCatalog.findById(customer.requestedModelId)
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
 
     var markupPercent by remember(customer.id) { mutableFloatStateOf(12f) }
     var useIpva by remember(customer.id) { mutableStateOf(false) }
     var useSuperLucro by remember(customer.id) { mutableStateOf(false) }
 
+    // Realistic Dealership Actions
+    var isRunningTestDrive by remember(customer.id) { mutableStateOf(false) }
+    var testDriveDone by remember(customer.id) { mutableStateOf(false) }
+    var testDriveQuote by remember(customer.id) { mutableStateOf<String?>(null) }
+    var laudoShown by remember(customer.id) { mutableStateOf(false) }
+    var acceptTradeIn by remember(customer.id) { mutableStateOf(customer.tradeInModelId != null) }
+
+    val isTuned = (selectedCar?.appliedUpgrades?.size ?: 0) > 0
+    val tuningStage = selectedCar?.let { StradaleEngine.tuningStageLabel(it) }
+    val testDriveBonus = if (testDriveDone) (if (isTuned) 16 else 12) else 0
+    val laudoBonus = if (laudoShown) 8 else 0
+    val tradeInBonus = if (acceptTradeIn && customer.tradeInModelId != null) 18 else 0
+    val totalExtraBonus = testDriveBonus + laudoBonus + tradeInBonus
+
     val askingPrice = remember(customer.baseOfferPrice, markupPercent) {
         ((customer.baseOfferPrice * (1.0 + markupPercent / 100.0)) / 500.0).roundToLong() * 500L
     }
     val employeeBonus = StradaleEngine.employeeClosingBonus(gameState)
-    val closingChance = StradaleEngine.calculateClosingChance(
+    val closingChance = (StradaleEngine.calculateClosingChance(
         offer = customer,
         askingPrice = askingPrice,
         useIpva = useIpva && gameState.ipvaCount > 0,
         employeeBonusPercent = employeeBonus
-    )
+    ) + totalExtraBonus).coerceIn(8, 98)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -823,7 +863,7 @@ private fun NegotiationDialog(
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp)
+                    .padding(18.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -839,7 +879,7 @@ private fun NegotiationDialog(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "NEGOCIAÇÃO",
+                                text = "MESA DE NEGOCIAÇÃO · ${customer.paymentMethod.uppercase()}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = StradaleColors.RacingGreen
                             )
@@ -863,7 +903,7 @@ private fun NegotiationDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 if (selectedCar == null) {
                     Surface(
@@ -898,9 +938,10 @@ private fun NegotiationDialog(
                         }
                     }
                 } else {
+                    // Car in Stock Card (with Tuning Stage if upgraded!)
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = Color.White,
                         border = BorderStroke(1.dp, StradaleColors.Divider)
                     ) {
@@ -909,11 +950,27 @@ private fun NegotiationDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "NO SEU ESTOQUE",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = StradaleColors.AcceptGreen
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = "NO SEU ESTOQUE",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = StradaleColors.AcceptGreen
+                                    )
+                                    if (tuningStage != null) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = StradaleColors.DeepEmerald
+                                        ) {
+                                            Text(
+                                                text = "$tuningStage · ${StradaleEngine.effectiveHorsepower(selectedCar, model)} cv",
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp),
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = StradaleColors.LimeNeon
+                                            )
+                                        }
+                                    }
+                                }
                                 Text(
                                     text = model?.name ?: customer.requestedModelName,
                                     style = MaterialTheme.typography.titleMedium,
@@ -930,12 +987,181 @@ private fun NegotiationDialog(
                             CarIllustration(
                                 modelId = customer.requestedModelId,
                                 bodyType = model?.bodyType ?: BodyType.SEDA,
-                                modifier = Modifier.size(width = 108.dp, height = 60.dp)
+                                modifier = Modifier.size(width = 98.dp, height = 54.dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Interactive Dealership Actions: Test-Drive & Laudo Cautelar
+                    Text(
+                        text = "ATENDIMENTO NA LOJA (AUMENTA CHANCE DE FECHAR)",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.5.sp,
+                        color = StradaleColors.TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = !testDriveDone && !isRunningTestDrive) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    isRunningTestDrive = true
+                                    scope.launch {
+                                        delay(850L)
+                                        isRunningTestDrive = false
+                                        testDriveDone = true
+                                        testDriveQuote = if (isTuned) {
+                                            "\"Esse carro $tuningStage anda demais! Ronco absurdo, quero levar!\""
+                                        } else {
+                                            "\"Dirigi e aprovei! Muito macio e bem cuidado, me convenceu.\""
+                                        }
+                                    }
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (testDriveDone) Color(0xFFDCFCE7) else Color(0xFFF4F7F6),
+                            border = BorderStroke(
+                                width = if (testDriveDone) 1.5.dp else 1.dp,
+                                color = if (testDriveDone) StradaleColors.AcceptGreen else StradaleColors.Divider
+                            )
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                Text(
+                                    text = when {
+                                        isRunningTestDrive -> "Testando..."
+                                        testDriveDone -> "Test-Drive OK ✓"
+                                        else -> "Fazer Test-Drive"
+                                    },
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (testDriveDone) StradaleColors.DeepEmerald else StradaleColors.TextPrimary
+                                )
+                                Text(
+                                    text = if (isTuned) "+16% (Tunado!)" else "+12% chance",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = StradaleColors.AcceptGreen
+                                )
+                            }
+                        }
+
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = !laudoShown) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    laudoShown = true
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (laudoShown) Color(0xFFDBEAFE) else Color(0xFFF4F7F6),
+                            border = BorderStroke(
+                                width = if (laudoShown) 1.5.dp else 1.dp,
+                                color = if (laudoShown) Color(0xFF2563EB) else StradaleColors.Divider
+                            )
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                Text(
+                                    text = if (laudoShown) "Laudo OK ✓" else "Laudo Cautelar",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (laudoShown) Color(0xFF1E3A8A) else StradaleColors.TextPrimary
+                                )
+                                Text(
+                                    text = "+8% · -50% calote",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF1D4ED8)
+                                )
+                            }
+                        }
+                    }
+
+                    if (testDriveQuote != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFECFDF5),
+                            border = BorderStroke(1.dp, StradaleColors.MintAccent)
+                        ) {
+                            Text(
+                                text = "${customer.name.substringBefore(" ")}: $testDriveQuote",
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = StradaleColors.DeepEmerald
+                            )
+                        }
+                    }
+
+                    // Trade-In Card when customer offers their used car in exchange
+                    if (customer.tradeInModelId != null && customer.tradeInModelName != null) {
+                        val tradeModel = CarCatalog.findById(customer.tradeInModelId)
+                        val pixDifference = (askingPrice - customer.tradeInAllowance).coerceAtLeast(0L)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (acceptTradeIn) Color(0xFFFFFBEB) else Color(0xFFF8FAFC),
+                            border = BorderStroke(
+                                width = if (acceptTradeIn) 1.5.dp else 1.dp,
+                                color = if (acceptTradeIn) Color(0xFFD97706) else StradaleColors.Divider
+                            )
+                        ) {
+                            Column(modifier = Modifier.padding(11.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CarIllustration(
+                                        modelId = customer.tradeInModelId,
+                                        bodyType = tradeModel?.bodyType ?: BodyType.HATCH,
+                                        modifier = Modifier.size(width = 64.dp, height = 38.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "TROCA: ${customer.tradeInModelName}",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFF92400E),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "Entra por ${CurrencyFormatter.formatCompactBrl(customer.tradeInAllowance)} (FIPE ${CurrencyFormatter.formatCompactBrl(tradeModel?.basePrice ?: customer.tradeInAllowance)})",
+                                            fontSize = 10.sp,
+                                            color = StradaleColors.TextSecondary
+                                        )
+                                    }
+                                    Switch(
+                                        checked = acceptTradeIn,
+                                        onCheckedChange = { acceptTradeIn = it },
+                                        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFFD97706))
+                                    )
+                                }
+                                if (acceptTradeIn) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "+18% chance · Você recebe ${CurrencyFormatter.formatCompactBrl(pixDifference)} no PIX + o carro no estoque!",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFB45309)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     val potentialProfit = StradaleEngine.calculatePotentialProfit(
                         car = selectedCar,
@@ -981,7 +1207,7 @@ private fun NegotiationDialog(
                             shape = RoundedCornerShape(14.dp),
                             color = StradaleColors.CardSurface
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
+                            Column(modifier = Modifier.padding(11.dp)) {
                                 Text("Chance de fechar", fontSize = 11.sp, color = StradaleColors.TextSecondary)
                                 Text(
                                     text = "$closingChance%",
@@ -1000,7 +1226,7 @@ private fun NegotiationDialog(
                             shape = RoundedCornerShape(14.dp),
                             color = StradaleColors.DeepEmerald
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
+                            Column(modifier = Modifier.padding(11.dp)) {
                                 Text("Lucro potencial", fontSize = 11.sp, color = Color.White.copy(alpha = 0.7f))
                                 Text(
                                     text = CurrencyFormatter.formatCompactBrl(potentialProfit),
@@ -1011,9 +1237,9 @@ private fun NegotiationDialog(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     HorizontalDivider(color = StradaleColors.Divider)
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1029,11 +1255,11 @@ private fun NegotiationDialog(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("IPVA Pago (+15% chance)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("IPVA Pago (+15% chance)", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                             }
                             Text(
                                 text = "Disponível: ${gameState.ipvaCount} usos",
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 color = StradaleColors.TextSecondary
                             )
                         }
@@ -1045,7 +1271,7 @@ private fun NegotiationDialog(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1061,11 +1287,11 @@ private fun NegotiationDialog(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Super Lucro (1,5× lucro)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("Super Lucro (1,5× lucro)", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                             }
                             Text(
                                 text = "Disponível: ${gameState.superLucroCount} usos",
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 color = StradaleColors.TextSecondary
                             )
                         }
@@ -1077,22 +1303,36 @@ private fun NegotiationDialog(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Button(
                         onClick = {
-                            onSubmitProposal(customer, selectedCar, askingPrice, useIpva, useSuperLucro)
+                            onSubmitProposal(
+                                customer,
+                                selectedCar,
+                                askingPrice,
+                                useIpva,
+                                useSuperLucro,
+                                totalExtraBonus,
+                                laudoShown,
+                                acceptTradeIn && customer.tradeInModelId != null
+                            )
                         },
+                        enabled = !isRunningTestDrive,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
+                            .height(50.dp),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = StradaleColors.RacingGreen,
                             contentColor = Color.White
                         )
                     ) {
-                        Text("Fazer proposta", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Text(
+                            text = if (acceptTradeIn && customer.tradeInModelId != null) "Fechar Troca + PIX" else "Fazer proposta",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.5.sp
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
