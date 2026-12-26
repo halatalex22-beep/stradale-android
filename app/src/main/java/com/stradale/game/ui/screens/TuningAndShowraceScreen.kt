@@ -294,17 +294,17 @@ fun LojaTuningTab(
             }
         }
 
-        // 5 Tuning Upgrade Cards
+        // 5 Tuning Upgrade Cards with custom multi-color automotive icons
         items(TuningUpgrade.entries) { upgrade ->
             val installed = upgrade.name in selectedCar.appliedUpgrades
             val cost = StradaleEngine.upgradeCost(selectedCar, upgrade)
             val canAfford = gameState.cash >= cost
-            val (icon, tint, badgeBg) = when (upgrade) {
-                TuningUpgrade.STAGE_1_REMAP -> Triple(Icons.Rounded.Speed, Color(0xFF047857), Color(0xFFDCFCE7))
-                TuningUpgrade.EXHAUST_DOWNPIPE -> Triple(Icons.Rounded.LocalFireDepartment, Color(0xFFD97706), Color(0xFFFEF3C7))
-                TuningUpgrade.WHEELS_SUSPENSION -> Triple(Icons.Rounded.Build, Color(0xFF1D4ED8), Color(0xFFDBEAFE))
-                TuningUpgrade.CARBON_AERO -> Triple(Icons.Rounded.AutoAwesome, Color(0xFF7E22CE), Color(0xFFF3E8FF))
-                TuningUpgrade.TURBO_PRO -> Triple(Icons.Rounded.Bolt, Color(0xFFDC2626), Color(0xFFFEE2E2))
+            val (iconRes, badgeBg, accentBorder) = when (upgrade) {
+                TuningUpgrade.STAGE_1_REMAP -> Triple(R.drawable.ic_tuning_ecu, Color(0xFFECFDF5), Color(0xFFA7F3D0))
+                TuningUpgrade.EXHAUST_DOWNPIPE -> Triple(R.drawable.ic_tuning_exhaust, Color(0xFFFFF7ED), Color(0xFFFED7AA))
+                TuningUpgrade.WHEELS_SUSPENSION -> Triple(R.drawable.ic_tuning_wheel, Color(0xFFF1F5F9), Color(0xFFCBD5E1))
+                TuningUpgrade.CARBON_AERO -> Triple(R.drawable.ic_tuning_aero, Color(0xFFFAF5FF), Color(0xFFE9D5FF))
+                TuningUpgrade.TURBO_PRO -> Triple(R.drawable.ic_tuning_turbo, Color(0xFFFEF2F2), Color(0xFFFECACA))
             }
 
             Card(
@@ -324,12 +324,17 @@ fun LojaTuningTab(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = badgeBg,
-                        modifier = Modifier.size(48.dp)
+                        border = BorderStroke(1.dp, accentBorder),
+                        modifier = Modifier.size(54.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
+                            Image(
+                                painter = painterResource(id = iconRes),
+                                contentDescription = upgrade.title,
+                                modifier = Modifier.size(36.dp)
+                            )
                         }
                     }
                     Spacer(modifier = Modifier.width(12.dp))
