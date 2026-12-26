@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="36"
+    android:viewportHeight="36">
+    <!-- Clipboard / document body -->
+    <path
+        android:fillColor="#1E3A8A"
+        android:pathData="M8,6 L24,6 L28,10 L28,31 C28,32.1 27.1,33 26,33 L8,33 C6.9,33 6,32.1 6,31 L6,8 C6,6.9 6.9,6 8,6 Z" />
+    <!-- Inner document paper -->
+    <path
+        android:fillColor="#EFF6FF"
+        android:pathData="M9.5,9.5 L22.5,9.5 L24.5,11.5 L24.5,29.5 L9.5,29.5 Z" />
+    <!-- Document lines -->
+    <path
+        android:fillColor="#93C5FD"
+        android:pathData="M12,13.5 L21.5,13.5 L21.5,15.5 L12,15.5 Z M12,17.5 L19.5,17.5 L19.5,19.5 L12,19.5 Z" />
+    <!-- Green approval seal -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M23.5,20.5 A6.5,6.5 0 1,0 23.5,33.5 A6.5,6.5 0 1,0 23.5,20.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M22.2,29.8 L19.7,27.3 L20.9,26.1 L22.2,27.4 L26.1,23.5 L27.3,24.7 Z" />
+</vector>

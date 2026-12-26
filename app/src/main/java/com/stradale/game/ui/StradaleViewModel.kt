@@ -544,6 +544,30 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         showFeedback("STRADALE CAR PASS ativado! Ferrari Purosangue + 10× Boosts liberados!", true)
     }
 
+    fun buyOrUpgradeBusiness(businessId: String) {
+        val current = _uiState.value.gameState
+        val unit = CarCatalog.businesses.firstOrNull { it.id == businessId } ?: return
+        val curLevel = current.ownedBusinesses[businessId] ?: 0
+        if (curLevel >= unit.maxLevel) {
+            showFeedback("${unit.name} já está no nível máximo!", false)
+            return
+        }
+        val cost = StradaleEngine.businessUpgradeCost(unit, curLevel)
+        if (current.cash < cost) {
+            showFeedback("Caixa insuficiente (${CurrencyFormatter.formatCompactBrl(cost)} necessários).", false)
+            return
+        }
+        val updated = StradaleEngine.buyOrUpgradeBusiness(current, businessId) ?: return
+        persistAndUpdate(updated)
+        val nextLevel = curLevel + 1
+        val actionMsg = if (curLevel == 0) {
+            "${unit.name} adquirida! Faturamento ativo na sua holding!"
+        } else {
+            "${unit.name} expandida para Nível $nextLevel!"
+        }
+        showFeedback(actionMsg, true)
+    }
+
     fun updateStoreName(newName: String) {
         val trimmed = newName.trim().take(28)
         if (trimmed.isEmpty()) return

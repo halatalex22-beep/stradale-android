@@ -51,7 +51,7 @@ object StradaleEngine {
     }
 
     fun calculatePatrimonio(state: GameState): Long =
-        state.cash + state.ownedCars.sumOf { it.currentValuation }
+        state.cash + state.ownedCars.sumOf { it.currentValuation } + totalBusinessValuation(state)
 
     fun calculatePlayerLevel(totalSales: Int): Int = when {
         totalSales >= 80 -> 8
@@ -75,15 +75,22 @@ object StradaleEngine {
         else -> null
     }
 
-    fun employeeClosingBonus(state: GameState): Int =
-        CarCatalog.employees
+    fun employeeClosingBonus(state: GameState): Int {
+        val empBonus = CarCatalog.employees
             .filter { it.id in state.hiredEmployeeIds }
             .sumOf { it.closingBonusPercent }
+        val bizBonus = CarCatalog.businesses
+            .filter { (state.ownedBusinesses[it.id] ?: 0) > 0 }
+            .sumOf { it.closingBonusPercent }
+        return empBonus + bizBonus
+    }
 
-    fun employeePassiveIncomePerMinute(state: GameState): Long =
-        CarCatalog.employees
+    fun employeePassiveIncomePerMinute(state: GameState): Long {
+        val empIncome = CarCatalog.employees
             .filter { it.id in state.hiredEmployeeIds }
             .sumOf { it.passiveCashPerMinute }
+        return empIncome + totalBusinessNetPerCycle(state)
+    }
 
     fun generateCustomer(state: GameState, random: Random = Random.Default): CustomerOffer {
         val stockCars = state.ownedCars.filter { !it.inCollection }
@@ -605,6 +612,51 @@ object StradaleEngine {
             superLucroCount = afterPayment.superLucroCount + 10,
             undoCount = afterPayment.undoCount + 10,
             ownedCars = if (bonusCar != null) listOf(bonusCar) + afterPayment.ownedCars else afterPayment.ownedCars
+        )
+        val newPat = calculatePatrimonio(updated)
+        return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
+    }
+
+    // --- Holding / Empresas & Faturamento ---
+
+    fun businessUpgradeCost(unit: com.stradale.game.model.BusinessUnit, currentLevel: Int): Long {
+        if (currentLevel <= 0) return unit.baseCost
+        val mult = 1.0 + currentLevel * 0.65
+        return (((unit.baseCost * mult) / 1_000.0).roundToLong() * 1_000L)
+    }
+
+    fun totalBusinessValuation(state: GameState): Long =
+        CarCatalog.businesses.sumOf { unit ->
+            val lvl = state.ownedBusinesses[unit.id] ?: 0
+            if (lvl <= 0) 0L else (unit.baseCost * lvl * 0.85).roundToLong()
+        }
+
+    fun totalBusinessGrossPerCycle(state: GameState): Long =
+        CarCatalog.businesses.sumOf { unit ->
+            val lvl = state.ownedBusinesses[unit.id] ?: 0
+            unit.grossRevenuePerCycle * lvl
+        }
+
+    fun totalBusinessExpensesPerCycle(state: GameState): Long =
+        CarCatalog.businesses.sumOf { unit ->
+            val lvl = state.ownedBusinesses[unit.id] ?: 0
+            unit.operatingExpensePerCycle * lvl
+        }
+
+    fun totalBusinessNetPerCycle(state: GameState): Long =
+        (totalBusinessGrossPerCycle(state) - totalBusinessExpensesPerCycle(state)).coerceAtLeast(0L)
+
+    fun buyOrUpgradeBusiness(state: GameState, businessId: String): GameState? {
+        val unit = CarCatalog.businesses.firstOrNull { it.id == businessId } ?: return null
+        val curLevel = state.ownedBusinesses[businessId] ?: 0
+        if (curLevel >= unit.maxLevel) return null
+        val cost = businessUpgradeCost(unit, curLevel)
+        if (state.cash < cost) return null
+        val nextMap = state.ownedBusinesses.toMutableMap()
+        nextMap[businessId] = curLevel + 1
+        val updated = state.copy(
+            cash = state.cash - cost,
+            ownedBusinesses = nextMap
         )
         val newPat = calculatePatrimonio(updated)
         return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))

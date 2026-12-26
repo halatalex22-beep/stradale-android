@@ -527,4 +527,57 @@ object CarCatalog {
             accentColorHex = 0xFFF59E0B
         )
     )
+
+    val businesses: List<com.stradale.game.model.BusinessUnit> = listOf(
+        com.stradale.game.model.BusinessUnit(
+            id = "biz_detailing",
+            name = "Estética & Lava-Rápido",
+            sector = "SERVIÇOS AUTOMOTIVOS",
+            description = "Polimento, vitrificação e higienização de veículos da região.",
+            baseCost = 80_000L,
+            grossRevenuePerCycle = 8_500L,
+            operatingExpensePerCycle = 1_500L,
+            closingBonusPercent = 1
+        ),
+        com.stradale.game.model.BusinessUnit(
+            id = "biz_despachante",
+            name = "Despachante & Vistoria",
+            sector = "DOCUMENTAÇÃO & LAUDOS",
+            description = "Transferências, emplacamento e laudos cautelares express.",
+            baseCost = 220_000L,
+            grossRevenuePerCycle = 23_000L,
+            operatingExpensePerCycle = 4_000L,
+            closingBonusPercent = 3
+        ),
+        com.stradale.game.model.BusinessUnit(
+            id = "biz_oficina",
+            name = "Oficina & Funilaria Pro",
+            sector = "MANUTENÇÃO & REVISÃO",
+            description = "Revisões completas, pintura automotiva e mecânica especializada.",
+            baseCost = 550_000L,
+            grossRevenuePerCycle = 60_000L,
+            operatingExpensePerCycle = 12_000L,
+            closingBonusPercent = 2
+        ),
+        com.stradale.game.model.BusinessUnit(
+            id = "biz_locadora",
+            name = "Locadora de Esportivos",
+            sector = "FROTA PREMIUM",
+            description = "Diárias de luxo e esportivos para eventos e executivos.",
+            baseCost = 1_400_000L,
+            grossRevenuePerCycle = 165_000L,
+            operatingExpensePerCycle = 35_000L,
+            closingBonusPercent = 3
+        ),
+        com.stradale.game.model.BusinessUnit(
+            id = "biz_financeira",
+            name = "Financeira Stradale Bank",
+            sector = "CRÉDITO & CONSÓRCIO",
+            description = "Financiamento próprio de carros e cartas de consórcio.",
+            baseCost = 3_800_000L,
+            grossRevenuePerCycle = 450_000L,
+            operatingExpensePerCycle = 90_000L,
+            closingBonusPercent = 5
+        )
+    )
 }

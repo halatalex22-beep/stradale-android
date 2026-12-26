@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="36"
+    android:viewportHeight="36">
+    <!-- Corporate glass skyscraper tower -->
+    <path
+        android:fillColor="#065F46"
+        android:pathData="M7,10 L19,4 L19,32 L7,32 Z" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M19,4 L29,9 L29,32 L19,32 Z" />
+    <!-- Golden illuminated windows -->
+    <path
+        android:fillColor="#FDE047"
+        android:pathData="M10,13 L16,13 L16,15.5 L10,15.5 Z M10,18 L16,18 L16,20.5 L10,20.5 Z M10,23 L16,23 L16,25.5 L10,25.5 Z M21.5,13 L26,13 L26,15.5 L21.5,15.5 Z M21.5,18 L26,18 L26,20.5 L21.5,20.5 Z M21.5,23 L26,23 L26,25.5 L21.5,25.5 Z" />
+    <!-- Foundation base -->
+    <path
+        android:fillColor="#D9F94E"
+        android:pathData="M4.5,31 L31.5,31 L31.5,33.5 L4.5,33.5 Z" />
+</vector>

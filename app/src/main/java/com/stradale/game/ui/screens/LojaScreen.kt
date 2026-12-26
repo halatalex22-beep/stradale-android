@@ -87,6 +87,7 @@ fun LojaScreen(
     onHireEmployee: (String) -> Unit,
     onBuyBoost: (BoostType) -> Unit,
     onActivateCarPass: (payWithPistons: Boolean) -> Unit,
+    onBuyOrUpgradeBusiness: (String) -> Unit,
     onTuneCar: (ownedCarId: String, upgrade: TuningUpgrade) -> Unit,
     onCompleteShowrace: (event: ShowraceEvent, won: Boolean) -> Unit,
     onUpdateStoreName: (String) -> Unit,
@@ -102,13 +103,14 @@ fun LojaScreen(
     val employeeBonus = StradaleEngine.employeeClosingBonus(gameState)
     val firstHist = gameState.patrimonioHistory.firstOrNull()?.coerceAtLeast(1L) ?: patrimonio
     val growthPct = (((patrimonio - firstHist).toDouble() / firstHist.toDouble()) * 100.0).toInt()
+    val ownedBizCount = gameState.ownedBusinesses.count { it.value > 0 }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(StradaleColors.Background)
     ) {
-        // Scrollable Segmented Sub-Tab Bar (Painel / Shop & Pass / Tuning / Showrace / Equipe)
+        // Scrollable Segmented Sub-Tab Bar (Painel / Empresas / Shop & Pass / Tuning / Showrace / Equipe)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -118,6 +120,7 @@ fun LojaScreen(
         ) {
             val tabs = listOf(
                 "Painel",
+                "Empresas ($ownedBizCount/5)",
                 if (gameState.hasCarPass) "Shop · VIP" else "Shop & Pass",
                 "Tuning",
                 "Showrace",
@@ -157,16 +160,20 @@ fun LojaScreen(
                 growthPct = growthPct,
                 onRenameClick = { showRenameDialog = true }
             )
-            1 -> LojaOficinaTab(
+            1 -> LojaEmpresasTab(
+                gameState = gameState,
+                onBuyOrUpgradeBusiness = onBuyOrUpgradeBusiness
+            )
+            2 -> LojaOficinaTab(
                 gameState = gameState,
                 onBuyBoost = onBuyBoost,
                 onActivateCarPass = onActivateCarPass
             )
-            2 -> LojaTuningTab(
+            3 -> LojaTuningTab(
                 gameState = gameState,
                 onTuneCar = onTuneCar
             )
-            3 -> LojaShowraceTab(
+            4 -> LojaShowraceTab(
                 gameState = gameState,
                 onCompleteShowrace = onCompleteShowrace
             )
@@ -800,10 +807,286 @@ private fun LojaOficinaTab(
 }
 
 @Composable
+private fun LojaEmpresasTab(
+    gameState: GameState,
+    onBuyOrUpgradeBusiness: (String) -> Unit
+) {
+    val grossPerCycle = StradaleEngine.totalBusinessGrossPerCycle(gameState)
+    val expensePerCycle = StradaleEngine.totalBusinessExpensesPerCycle(gameState)
+    val netPerCycle = StradaleEngine.totalBusinessNetPerCycle(gameState)
+    val holdingValue = StradaleEngine.totalBusinessValuation(gameState)
+    val marginPct = if (grossPerCycle > 0L) ((netPerCycle.toDouble() / grossPerCycle.toDouble()) * 100.0).toInt() else 0
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Holding DRE / Faturamento Dashboard Card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color(0xFF03261E), StradaleColors.RacingGreen)))
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "DRE · HOLDING AUTOMOTIVA",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.8.sp,
+                                color = StradaleColors.LimeNeon
+                            )
+                            Text(
+                                text = "Faturamento & Empresas",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = StradaleColors.LimeNeon.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, StradaleColors.LimeNeon.copy(alpha = 0.45f))
+                        ) {
+                            Text(
+                                text = "Margem $marginPct%",
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = StradaleColors.LimeNeon
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DreMetricTile(
+                            modifier = Modifier.weight(1f),
+                            label = "FATURAMENTO",
+                            value = "+${CurrencyFormatter.formatCompactBrl(grossPerCycle)}/m",
+                            valueColor = Color.White
+                        )
+                        DreMetricTile(
+                            modifier = Modifier.weight(1f),
+                            label = "DESPESAS",
+                            value = "-${CurrencyFormatter.formatCompactBrl(expensePerCycle)}/m",
+                            valueColor = Color(0xFFFCA5A5)
+                        )
+                        DreMetricTile(
+                            modifier = Modifier.weight(1f),
+                            label = "LUCRO LÍQUIDO",
+                            value = "+${CurrencyFormatter.formatCompactBrl(netPerCycle)}/m",
+                            valueColor = StradaleColors.LimeNeon
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Faturamento em vendas: ${CurrencyFormatter.formatCompactBrl(gameState.totalRevenue)}",
+                            fontSize = 11.sp,
+                            color = Color.White.copy(alpha = 0.78f),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Ativos: ${CurrencyFormatter.formatCompactBrl(holdingValue)}",
+                            fontSize = 11.sp,
+                            color = StradaleColors.MintAccent,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+        }
+
+        // 5 Automotive Companies (clean badge-free icons)
+        items(CarCatalog.businesses, key = { it.id }) { biz ->
+            val level = gameState.ownedBusinesses[biz.id] ?: 0
+            val isMax = level >= biz.maxLevel
+            val cost = StradaleEngine.businessUpgradeCost(biz, level)
+            val canAfford = gameState.cash >= cost
+            val netUnit = biz.grossRevenuePerCycle - biz.operatingExpensePerCycle
+            val iconRes = when (biz.id) {
+                "biz_detailing" -> R.drawable.ic_biz_detailing
+                "biz_despachante" -> R.drawable.ic_biz_despachante
+                "biz_oficina" -> R.drawable.ic_biz_oficina
+                "biz_locadora" -> R.drawable.ic_biz_locadora
+                else -> R.drawable.ic_biz_financeira
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(
+                    width = if (level > 0) 1.5.dp else 1.dp,
+                    color = if (level > 0) StradaleColors.AcceptGreen else StradaleColors.Divider
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(id = iconRes),
+                            contentDescription = biz.name,
+                            modifier = Modifier.size(40.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = biz.sector,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = StradaleColors.RacingGreen
+                                )
+                                if (level > 0) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = StradaleColors.DeepEmerald
+                                    ) {
+                                        Text(
+                                            text = "NV $level/${biz.maxLevel}",
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = StradaleColors.LimeNeon
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = biz.name,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                color = StradaleColors.TextPrimary
+                            )
+                            Text(
+                                text = biz.description,
+                                fontSize = 11.5.sp,
+                                color = StradaleColors.TextSecondary,
+                                maxLines = 2
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            val activeMult = if (level > 0) level else 1
+                            Text(
+                                text = "Lucro: +${CurrencyFormatter.formatCompactBrl(netUnit * activeMult)}/ciclo" +
+                                    if (biz.closingBonusPercent > 0) " · +${biz.closingBonusPercent}% venda" else "",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = StradaleColors.AcceptGreen
+                            )
+                            Text(
+                                text = "Bruto: ${CurrencyFormatter.formatCompactBrl(biz.grossRevenuePerCycle * activeMult)} · Desp: -${CurrencyFormatter.formatCompactBrl(biz.operatingExpensePerCycle * activeMult)}",
+                                fontSize = 10.sp,
+                                color = StradaleColors.TextSecondary
+                            )
+                        }
+
+                        if (isMax) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFDCFCE7)
+                            ) {
+                                Text(
+                                    text = "Nível Máx ✓",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = StradaleColors.DeepEmerald
+                                )
+                            }
+                        } else {
+                            Button(
+                                onClick = { onBuyOrUpgradeBusiness(biz.id) },
+                                enabled = canAfford,
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = StradaleColors.RacingGreen)
+                            ) {
+                                Text(
+                                    text = if (level == 0) "Abrir · ${CurrencyFormatter.formatCompactBrl(cost)}" else "Nv ${level + 1} · ${CurrencyFormatter.formatCompactBrl(cost)}",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DreMetricTile(
+    modifier: Modifier = Modifier,
+    label: String,
+    value: String,
+    valueColor: Color
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White.copy(alpha = 0.09f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)) {
+            Text(text = label, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.65f))
+            Text(
+                text = value,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Black,
+                color = valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun RichKpiCard(
     modifier: Modifier = Modifier,
     @DrawableRes iconRes: Int,
-    badgeBg: Color,
+    @Suppress("UNUSED_PARAMETER") badgeBg: Color,
     label: String,
     value: String,
     valueColor: Color,
@@ -817,19 +1100,11 @@ private fun RichKpiCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = badgeBg,
-                modifier = Modifier.size(32.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Image(
-                        painter = painterResource(id = iconRes),
-                        contentDescription = label,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = label,
+                modifier = Modifier.size(26.dp)
+            )
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = label, fontSize = 11.sp, color = StradaleColors.TextSecondary, fontWeight = FontWeight.Medium)
             Text(
@@ -954,7 +1229,7 @@ private fun EmployeeRichCard(
 private fun BoostRichCard(
     boost: BoostType,
     @DrawableRes iconRes: Int,
-    badgeBg: Color,
+    @Suppress("UNUSED_PARAMETER") badgeBg: Color,
     tagText: String,
     canAfford: Boolean,
     onBuy: () -> Unit
@@ -972,19 +1247,11 @@ private fun BoostRichCard(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = badgeBg,
-                modifier = Modifier.size(54.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Image(
-                        painter = painterResource(id = iconRes),
-                        contentDescription = boost.title,
-                        modifier = Modifier.size(34.dp)
-                    )
-                }
-            }
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = boost.title,
+                modifier = Modifier.size(40.dp)
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(

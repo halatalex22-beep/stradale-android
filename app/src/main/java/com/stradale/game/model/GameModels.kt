@@ -143,7 +143,21 @@ data class GameState(
     val googleBonusClaimed: Boolean = false,
     val activeChats: List<NegotiationChat> = emptyList(),
     val showraceWins: Int = 0,
-    val hasCarPass: Boolean = false
+    val hasCarPass: Boolean = false,
+    val ownedBusinesses: Map<String, Int> = emptyMap()
+)
+
+@Serializable
+data class BusinessUnit(
+    val id: String,
+    val name: String,
+    val sector: String,
+    val description: String,
+    val baseCost: Long,
+    val grossRevenuePerCycle: Long,
+    val operatingExpensePerCycle: Long,
+    val closingBonusPercent: Int = 0,
+    val maxLevel: Int = 5
 )
 
 @Serializable

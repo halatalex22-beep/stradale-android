@@ -294,17 +294,17 @@ fun LojaTuningTab(
             }
         }
 
-        // 5 Tuning Upgrade Cards with custom multi-color automotive icons
+        // 5 Tuning Upgrade Cards with clean badge-free automotive icons
         items(TuningUpgrade.entries) { upgrade ->
             val installed = upgrade.name in selectedCar.appliedUpgrades
             val cost = StradaleEngine.upgradeCost(selectedCar, upgrade)
             val canAfford = gameState.cash >= cost
-            val (iconRes, badgeBg, accentBorder) = when (upgrade) {
-                TuningUpgrade.STAGE_1_REMAP -> Triple(R.drawable.ic_tuning_ecu, Color(0xFFECFDF5), Color(0xFFA7F3D0))
-                TuningUpgrade.EXHAUST_DOWNPIPE -> Triple(R.drawable.ic_tuning_exhaust, Color(0xFFFFF7ED), Color(0xFFFED7AA))
-                TuningUpgrade.WHEELS_SUSPENSION -> Triple(R.drawable.ic_tuning_wheel, Color(0xFFF1F5F9), Color(0xFFCBD5E1))
-                TuningUpgrade.CARBON_AERO -> Triple(R.drawable.ic_tuning_aero, Color(0xFFFAF5FF), Color(0xFFE9D5FF))
-                TuningUpgrade.TURBO_PRO -> Triple(R.drawable.ic_tuning_turbo, Color(0xFFFEF2F2), Color(0xFFFECACA))
+            val iconRes = when (upgrade) {
+                TuningUpgrade.STAGE_1_REMAP -> R.drawable.ic_tuning_ecu
+                TuningUpgrade.EXHAUST_DOWNPIPE -> R.drawable.ic_tuning_exhaust
+                TuningUpgrade.WHEELS_SUSPENSION -> R.drawable.ic_tuning_wheel
+                TuningUpgrade.CARBON_AERO -> R.drawable.ic_tuning_aero
+                TuningUpgrade.TURBO_PRO -> R.drawable.ic_tuning_turbo
             }
 
             Card(
@@ -323,20 +323,11 @@ fun LojaTuningTab(
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = badgeBg,
-                        border = BorderStroke(1.dp, accentBorder),
-                        modifier = Modifier.size(54.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Image(
-                                painter = painterResource(id = iconRes),
-                                contentDescription = upgrade.title,
-                                modifier = Modifier.size(36.dp)
-                            )
-                        }
-                    }
+                    Image(
+                        painter = painterResource(id = iconRes),
+                        contentDescription = upgrade.title,
+                        modifier = Modifier.size(40.dp)
+                    )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(

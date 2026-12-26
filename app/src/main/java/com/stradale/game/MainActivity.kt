@@ -220,6 +220,7 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                         onHireEmployee = viewModel::hireEmployee,
                         onBuyBoost = viewModel::buyBoost,
                         onActivateCarPass = viewModel::activateCarPass,
+                        onBuyOrUpgradeBusiness = viewModel::buyOrUpgradeBusiness,
                         onTuneCar = viewModel::tuneCar,
                         onCompleteShowrace = viewModel::recordShowraceResult,
                         onUpdateStoreName = viewModel::updateStoreName,
