@@ -829,13 +829,16 @@ private fun NegotiationDialog(
     var testDriveQuote by remember(customer.id) { mutableStateOf<String?>(null) }
     var laudoShown by remember(customer.id) { mutableStateOf(false) }
     var acceptTradeIn by remember(customer.id) { mutableStateOf(customer.tradeInModelId != null) }
+    var showBankDesk by remember(customer.id) { mutableStateOf(false) }
+    var bankApproval by remember(customer.id) { mutableStateOf<BankFinancingApproval?>(null) }
 
     val isTuned = (selectedCar?.appliedUpgrades?.size ?: 0) > 0
     val tuningStage = selectedCar?.let { StradaleEngine.tuningStageLabel(it) }
     val testDriveBonus = if (testDriveDone) (if (isTuned) 16 else 12) else 0
     val laudoBonus = if (laudoShown) 8 else 0
     val tradeInBonus = if (acceptTradeIn && customer.tradeInModelId != null) 18 else 0
-    val totalExtraBonus = testDriveBonus + laudoBonus + tradeInBonus
+    val bankBonus = bankApproval?.closingBonusPercent ?: 0
+    val totalExtraBonus = testDriveBonus + laudoBonus + tradeInBonus + bankBonus
 
     val askingPrice = remember(customer.baseOfferPrice, markupPercent) {
         ((customer.baseOfferPrice * (1.0 + markupPercent / 100.0)) / 500.0).roundToLong() * 500L
@@ -1102,6 +1105,91 @@ private fun NegotiationDialog(
                         }
                     }
 
+                    // Bank Financing Credit Analysis Desk when customer uses Financiamento
+                    if (customer.paymentMethod == "Financiamento") {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val approved = bankApproval
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable(enabled = approved == null) { showBankDesk = true },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (approved != null) Color(0xFFDCFCE7) else Color(0xFFEFF6FF),
+                            border = BorderStroke(
+                                width = 1.5.dp,
+                                color = if (approved != null) StradaleColors.AcceptGreen else Color(0xFF2563EB)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_stradale_patrimonio),
+                                    contentDescription = "Banco",
+                                    modifier = Modifier.size(34.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (approved != null) {
+                                            "CRÉDITO APROVADO · ${approved.bankName.uppercase()} ✓"
+                                        } else {
+                                            "FINANCIAMENTO · MESA DE CRÉDITO"
+                                        },
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = if (approved != null) StradaleColors.DeepEmerald else Color(0xFF1D4ED8)
+                                    )
+                                    if (approved != null) {
+                                        Text(
+                                            text = "Score ${approved.creditScore} · ${approved.installments}× de ${CurrencyFormatter.formatBrl(approved.monthlyPayment)}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = StradaleColors.TextPrimary
+                                        )
+                                        Text(
+                                            text = "+${approved.closingBonusPercent}% fechamento · +${CurrencyFormatter.formatCompactBrl(approved.bankCommissionBrl)} retorno bancário",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF047857)
+                                        )
+                                    } else {
+                                        Text(
+                                            text = "Consultar Score e Aprovar no Banco",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = StradaleColors.TextPrimary
+                                        )
+                                        Text(
+                                            text = "Simule entrada, parcelas e ganhe retorno bancário + bônus!",
+                                            fontSize = 10.5.sp,
+                                            color = StradaleColors.TextSecondary
+                                        )
+                                    }
+                                }
+                                if (approved == null) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(9.dp),
+                                        color = Color(0xFF1D4ED8)
+                                    ) {
+                                        Text(
+                                            text = "Analisar →",
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Trade-In Card when customer offers their used car in exchange
                     if (customer.tradeInModelId != null && customer.tradeInModelName != null) {
                         val tradeModel = CarCatalog.findById(customer.tradeInModelId)
@@ -1310,11 +1398,11 @@ private fun NegotiationDialog(
                             onSubmitProposal(
                                 customer,
                                 selectedCar,
-                                askingPrice,
+                                askingPrice + (bankApproval?.bankCommissionBrl ?: 0L),
                                 useIpva,
                                 useSuperLucro,
                                 totalExtraBonus,
-                                laudoShown,
+                                laudoShown || bankApproval != null,
                                 acceptTradeIn && customer.tradeInModelId != null
                             )
                         },
@@ -1329,7 +1417,11 @@ private fun NegotiationDialog(
                         )
                     ) {
                         Text(
-                            text = if (acceptTradeIn && customer.tradeInModelId != null) "Fechar Troca + PIX" else "Fazer proposta",
+                            text = when {
+                                bankApproval != null -> "Fechar Financiamento ✓"
+                                acceptTradeIn && customer.tradeInModelId != null -> "Fechar Troca + PIX"
+                                else -> "Fazer proposta"
+                            },
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.5.sp
                         )
@@ -1339,6 +1431,19 @@ private fun NegotiationDialog(
                 }
             }
         }
+    }
+
+    if (showBankDesk) {
+        BankFinancingDialog(
+            customer = customer,
+            askingPrice = askingPrice,
+            gameState = gameState,
+            onDismiss = { showBankDesk = false },
+            onApproved = { approval ->
+                bankApproval = approval
+                showBankDesk = false
+            }
+        )
     }
 }
 

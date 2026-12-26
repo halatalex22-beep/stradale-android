@@ -466,15 +466,17 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         showFeedback("${boostType.title} adquirido!", true)
     }
 
-    fun buyCashShopItem(item: com.stradale.game.model.CashShopItem) {
+    fun completeRealMoneyPurchase(product: com.stradale.game.model.RealMoneyProduct, paymentMethod: String) {
         val current = _uiState.value.gameState
-        val updated = StradaleEngine.buyCashShopItem(current, item)
-        if (updated == null) {
-            showFeedback("Caixa insuficiente (${CurrencyFormatter.formatCompactBrl(item.cashCost)} necessários).", false)
+        if (product == com.stradale.game.model.RealMoneyProduct.CAR_PASS_VIP && current.hasCarPass) {
+            showFeedback("Seu STRADALE CAR PASS já está ativo!", true)
             return
         }
+        val updated = StradaleEngine.grantRealMoneyProduct(current, product)
         persistAndUpdate(updated)
-        if (item == com.stradale.game.model.CashShopItem.MYSTERY_CRATE_CASH) {
+        if (product == com.stradale.game.model.RealMoneyProduct.MYSTERY_CRATE_REAL ||
+            product == com.stradale.game.model.RealMoneyProduct.CAR_PASS_VIP
+        ) {
             val wonCar = updated.ownedCars.firstOrNull()
             val wonModel = wonCar?.let { CarCatalog.findById(it.modelId) }
             if (wonModel != null) {
@@ -488,17 +490,18 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
                             horsepower = wonModel.horsepower,
                             bodyType = wonModel.bodyType,
                             rarity = wonModel.rarity,
-                            purchasePrice = item.cashCost,
+                            purchasePrice = 0L,
                             unitsInStore = units,
                             newCash = updated.cash,
                             newPatrimonio = StradaleEngine.calculatePatrimonio(updated)
                         )
                     )
                 }
+                showFeedback("${product.title} liberado via $paymentMethod!", true)
                 return
             }
         }
-        showFeedback("${item.title} adquirido com sucesso!", true)
+        showFeedback("Compra aprovada ($paymentMethod): ${product.rewardSummary}!", true)
     }
 
     fun claimTrophyStage(stageNumber: Int) {

@@ -617,38 +617,61 @@ object StradaleEngine {
         return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
     }
 
-    fun buyCashShopItem(state: GameState, item: com.stradale.game.model.CashShopItem): GameState? {
-        if (state.cash < item.cashCost) return null
-        val afterPay = state.copy(cash = state.cash - item.cashCost)
-        val updated = when (item) {
-            com.stradale.game.model.CashShopItem.PISTONS_SMALL ->
-                afterPay.copy(pistons = afterPay.pistons + 500)
-            com.stradale.game.model.CashShopItem.PISTONS_MEGA ->
-                afterPay.copy(pistons = afterPay.pistons + 2_000)
-            com.stradale.game.model.CashShopItem.VIP_COMBO_CASH ->
-                afterPay.copy(
-                    ipvaCount = afterPay.ipvaCount + 5,
-                    superLucroCount = afterPay.superLucroCount + 5,
-                    undoCount = afterPay.undoCount + 10
+    fun grantRealMoneyProduct(state: GameState, product: com.stradale.game.model.RealMoneyProduct): GameState {
+        val updated = when (product) {
+            com.stradale.game.model.RealMoneyProduct.CAR_PASS_VIP -> {
+                val bonusCarModel = CarCatalog.findById("ferrari_purosangue")
+                val bonusCar = bonusCarModel?.let { m ->
+                    OwnedCar(
+                        instanceId = "carpass-iap-${UUID.randomUUID()}",
+                        modelId = m.id,
+                        purchasePrice = (m.basePrice * 0.70).toLong(),
+                        currentValuation = m.basePrice,
+                        inCollection = false,
+                        acquiredAtMillis = System.currentTimeMillis()
+                    )
+                }
+                state.copy(
+                    hasCarPass = true,
+                    ipvaCount = state.ipvaCount + 10,
+                    superLucroCount = state.superLucroCount + 10,
+                    undoCount = state.undoCount + 10,
+                    ownedCars = if (bonusCar != null) listOf(bonusCar) + state.ownedCars else state.ownedCars
                 )
-            com.stradale.game.model.CashShopItem.IPVA_CASH ->
-                afterPay.copy(ipvaCount = afterPay.ipvaCount + 5)
-            com.stradale.game.model.CashShopItem.SUPER_LUCRO_CASH ->
-                afterPay.copy(superLucroCount = afterPay.superLucroCount + 5)
-            com.stradale.game.model.CashShopItem.MYSTERY_CRATE_CASH -> {
+            }
+            com.stradale.game.model.RealMoneyProduct.PISTONS_500 ->
+                state.copy(pistons = state.pistons + 500)
+            com.stradale.game.model.RealMoneyProduct.PISTONS_2000 ->
+                state.copy(pistons = state.pistons + 2_000)
+            com.stradale.game.model.RealMoneyProduct.CAPITAL_1M ->
+                state.copy(cash = state.cash + 1_000_000L)
+            com.stradale.game.model.RealMoneyProduct.VIP_COMBO ->
+                state.copy(
+                    ipvaCount = state.ipvaCount + 5,
+                    superLucroCount = state.superLucroCount + 5,
+                    undoCount = state.undoCount + 10,
+                    pistons = state.pistons + 500
+                )
+            com.stradale.game.model.RealMoneyProduct.MAGNATA_PACK ->
+                state.copy(
+                    pistons = state.pistons + 6_500,
+                    cash = state.cash + 2_000_000L,
+                    superLucroCount = state.superLucroCount + 10
+                )
+            com.stradale.game.model.RealMoneyProduct.MYSTERY_CRATE_REAL -> {
                 val pool = CarCatalog.cars.filter {
-                    it.rarity == CarRarity.INCOMUM || it.rarity == CarRarity.RARO || it.rarity == CarRarity.EPICO
+                    it.rarity == CarRarity.RARO || it.rarity == CarRarity.EPICO || it.rarity == CarRarity.LENDARIO
                 }
                 val wonModel = pool.random()
                 val wonCar = OwnedCar(
-                    instanceId = "crate-cash-${UUID.randomUUID()}",
+                    instanceId = "crate-iap-${UUID.randomUUID()}",
                     modelId = wonModel.id,
                     purchasePrice = (wonModel.basePrice * 0.72).toLong(),
                     currentValuation = wonModel.basePrice,
                     inCollection = false,
                     acquiredAtMillis = System.currentTimeMillis()
                 )
-                afterPay.copy(ownedCars = listOf(wonCar) + afterPay.ownedCars)
+                state.copy(ownedCars = listOf(wonCar) + state.ownedCars)
             }
         }
         val newPat = calculatePatrimonio(updated)

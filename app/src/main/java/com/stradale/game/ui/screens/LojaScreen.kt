@@ -71,9 +71,9 @@ import com.stradale.game.data.CarCatalog
 import com.stradale.game.domain.StradaleEngine
 import com.stradale.game.model.BodyType
 import com.stradale.game.model.BoostType
-import com.stradale.game.model.CashShopItem
 import com.stradale.game.model.Employee
 import com.stradale.game.model.GameState
+import com.stradale.game.model.RealMoneyProduct
 import com.stradale.game.model.SaleRecord
 import com.stradale.game.model.ShowraceEvent
 import com.stradale.game.model.TuningUpgrade
@@ -87,7 +87,7 @@ fun LojaScreen(
     gameState: GameState,
     onHireEmployee: (String) -> Unit,
     onBuyBoost: (BoostType) -> Unit,
-    onBuyCashShopItem: (CashShopItem) -> Unit,
+    onCompleteRealMoneyPurchase: (RealMoneyProduct, String) -> Unit,
     onActivateCarPass: (payWithPistons: Boolean) -> Unit,
     onBuyOrUpgradeBusiness: (String) -> Unit,
     onTuneCar: (ownedCarId: String, upgrade: TuningUpgrade) -> Unit,
@@ -169,7 +169,7 @@ fun LojaScreen(
             2 -> LojaOficinaTab(
                 gameState = gameState,
                 onBuyBoost = onBuyBoost,
-                onBuyCashShopItem = onBuyCashShopItem,
+                onCompleteRealMoneyPurchase = onCompleteRealMoneyPurchase,
                 onActivateCarPass = onActivateCarPass
             )
             3 -> LojaTuningTab(
@@ -498,10 +498,11 @@ private fun LojaEquipeTab(
 private fun LojaOficinaTab(
     gameState: GameState,
     onBuyBoost: (BoostType) -> Unit,
-    onBuyCashShopItem: (CashShopItem) -> Unit,
+    onCompleteRealMoneyPurchase: (RealMoneyProduct, String) -> Unit,
     onActivateCarPass: (payWithPistons: Boolean) -> Unit
 ) {
-    var shopMode by remember { mutableIntStateOf(0) } // 0 = Com Dinheiro (R$), 1 = Com Pistões
+    var shopMode by remember { mutableIntStateOf(0) } // 0 = Loja VIP (R$ Real), 1 = Com Pistões
+    var checkoutProduct by remember { mutableStateOf<RealMoneyProduct?>(null) }
 
     val crate = BoostType.MYSTERY_CRATE
     val canAffordCrate = gameState.pistons >= crate.pistonsCost
@@ -511,13 +512,13 @@ private fun LojaOficinaTab(
         BoostType.UNDO_PACK,
         BoostType.CASH_PACK
     )
-    val cashCrate = CashShopItem.MYSTERY_CRATE_CASH
-    val cashPacks = listOf(
-        CashShopItem.PISTONS_MEGA,
-        CashShopItem.PISTONS_SMALL,
-        CashShopItem.VIP_COMBO_CASH,
-        CashShopItem.IPVA_CASH,
-        CashShopItem.SUPER_LUCRO_CASH
+    val realCrate = RealMoneyProduct.MYSTERY_CRATE_REAL
+    val realPacks = listOf(
+        RealMoneyProduct.PISTONS_500,
+        RealMoneyProduct.PISTONS_2000,
+        RealMoneyProduct.CAPITAL_1M,
+        RealMoneyProduct.VIP_COMBO,
+        RealMoneyProduct.MAGNATA_PACK
     )
 
     LazyColumn(
@@ -622,6 +623,20 @@ private fun LojaOficinaTab(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
+                                onClick = { checkoutProduct = RealMoneyProduct.CAR_PASS_VIP },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = StradaleColors.LimeNeon,
+                                    contentColor = StradaleColors.DeepEmerald
+                                )
+                            ) {
+                                Text("Comprar · ${RealMoneyProduct.CAR_PASS_VIP.priceLabel}", fontWeight = FontWeight.Black, fontSize = 12.sp)
+                            }
+                            Button(
                                 onClick = { onActivateCarPass(true) },
                                 enabled = gameState.pistons >= StradaleEngine.CAR_PASS_PISTONS_COST,
                                 modifier = Modifier
@@ -632,8 +647,8 @@ private fun LojaOficinaTab(
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFFFACC15),
                                     contentColor = Color(0xFF1C1917),
-                                    disabledContainerColor = Color.White.copy(alpha = 0.14f),
-                                    disabledContentColor = Color.White.copy(alpha = 0.72f)
+                                    disabledContainerColor = Color.White.copy(alpha = 0.16f),
+                                    disabledContentColor = Color.White.copy(alpha = 0.78f)
                                 )
                             ) {
                                 Image(
@@ -644,30 +659,13 @@ private fun LojaOficinaTab(
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text("2.500 Pistões", fontWeight = FontWeight.Black, fontSize = 12.sp)
                             }
-                            Button(
-                                onClick = { onActivateCarPass(false) },
-                                enabled = gameState.cash >= StradaleEngine.CAR_PASS_CASH_COST,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = StradaleColors.LimeNeon,
-                                    contentColor = StradaleColors.DeepEmerald,
-                                    disabledContainerColor = Color.White.copy(alpha = 0.16f),
-                                    disabledContentColor = Color.White.copy(alpha = 0.78f)
-                                )
-                            ) {
-                                Text("Ativar · R$ 5 mi", fontWeight = FontWeight.Black, fontSize = 12.sp)
-                            }
                         }
                     }
                 }
             }
         }
 
-        // Unified Wallet Banner (Cash + Pistons + Boost Inventory)
+        // Pistões Balance & Boost Inventory Banner
         item {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -678,30 +676,36 @@ private fun LojaOficinaTab(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("CAIXA DISPONÍVEL", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.65f))
-                            Text(
-                                text = CurrencyFormatter.formatCompactBrl(gameState.cash),
-                                fontWeight = FontWeight.Black,
-                                fontSize = 19.sp,
-                                color = Color.White
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                painter = painterResource(id = R.drawable.shop_3d_pistons_pack),
+                                contentDescription = "Pistões",
+                                modifier = Modifier.size(44.dp)
                             )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text("SEU SALDO NA LOJA", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.65f))
+                                Text(
+                                    text = "${CurrencyFormatter.formatNumber(gameState.pistons)} Pistões",
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 20.sp,
+                                    color = StradaleColors.LimeNeon
+                                )
+                            }
                         }
-                        Box(
-                            modifier = Modifier
-                                .width(1.dp)
-                                .height(32.dp)
-                                .background(Color.White.copy(alpha = 0.16f))
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("SEUS PISTÕES", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.65f))
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = Color.White.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, StradaleColors.LimeNeon.copy(alpha = 0.35f))
+                        ) {
                             Text(
-                                text = "${CurrencyFormatter.formatNumber(gameState.pistons)} Pistões",
-                                fontWeight = FontWeight.Black,
-                                fontSize = 19.sp,
+                                text = "PIX · Play Store",
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = StradaleColors.LimeNeon
                             )
                         }
@@ -719,7 +723,7 @@ private fun LojaOficinaTab(
             }
         }
 
-        // Currency Switcher: Com Dinheiro (R$) vs Com Pistões
+        // Currency Switcher: Loja VIP (R$ Real) vs Com Pistões
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -747,7 +751,7 @@ private fun LojaOficinaTab(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Com Dinheiro (R$)",
+                            text = "Loja VIP (R$)",
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (shopMode == 0) StradaleColors.LimeNeon else StradaleColors.TextPrimary
@@ -787,9 +791,8 @@ private fun LojaOficinaTab(
         }
 
         if (shopMode == 0) {
-            // Featured Mystery Car Crate (Pay with Cash R$)
+            // Featured Mystery Car Crate (Real Money BRL)
             item {
-                val canAffordCashCrate = gameState.cash >= cashCrate.cashCost
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
@@ -808,7 +811,7 @@ private fun LojaOficinaTab(
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.shop_3d_crate),
-                                contentDescription = cashCrate.title,
+                                contentDescription = realCrate.title,
                                 modifier = Modifier.size(64.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
@@ -818,7 +821,7 @@ private fun LojaOficinaTab(
                                     color = StradaleColors.LimeNeon
                                 ) {
                                     Text(
-                                        text = cashCrate.tagText,
+                                        text = realCrate.tagText,
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                         fontSize = 9.5.sp,
                                         fontWeight = FontWeight.Black,
@@ -827,34 +830,31 @@ private fun LojaOficinaTab(
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = cashCrate.title,
+                                    text = realCrate.title,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 15.sp,
                                     color = Color.White
                                 )
                                 Text(
-                                    text = cashCrate.description,
+                                    text = realCrate.description,
                                     fontSize = 11.5.sp,
                                     color = Color.White.copy(alpha = 0.84f)
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Button(
-                                onClick = { onBuyCashShopItem(cashCrate) },
-                                enabled = canAffordCashCrate,
+                                onClick = { checkoutProduct = realCrate },
                                 shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 9.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = StradaleColors.LimeNeon,
-                                    contentColor = StradaleColors.DeepEmerald,
-                                    disabledContainerColor = Color.White.copy(alpha = 0.16f),
-                                    disabledContentColor = Color.White.copy(alpha = 0.72f)
+                                    contentColor = StradaleColors.DeepEmerald
                                 )
                             ) {
                                 Text(
-                                    text = CurrencyFormatter.formatCompactBrl(cashCrate.cashCost),
+                                    text = realCrate.priceLabel,
                                     fontWeight = FontWeight.Black,
-                                    fontSize = 12.sp
+                                    fontSize = 13.sp
                                 )
                             }
                         }
@@ -862,21 +862,21 @@ private fun LojaOficinaTab(
                 }
             }
 
-            // Cash Shop Packs (Pistões + Combo VIP + Boosts with 3D icons)
-            items(cashPacks) { item ->
-                val iconRes = when (item) {
-                    CashShopItem.PISTONS_MEGA -> R.drawable.shop_3d_pistons_mega
-                    CashShopItem.PISTONS_SMALL -> R.drawable.shop_3d_pistons_pack
-                    CashShopItem.VIP_COMBO_CASH -> R.drawable.shop_3d_vip_crown
-                    CashShopItem.IPVA_CASH -> R.drawable.shop_3d_ipva
-                    CashShopItem.SUPER_LUCRO_CASH -> R.drawable.shop_3d_super_lucro
-                    CashShopItem.MYSTERY_CRATE_CASH -> R.drawable.shop_3d_crate
+            // Real Money Packs (R$ 4,90 .. R$ 39,90)
+            items(realPacks) { product ->
+                val iconRes = when (product) {
+                    RealMoneyProduct.PISTONS_500 -> R.drawable.shop_3d_pistons_pack
+                    RealMoneyProduct.PISTONS_2000 -> R.drawable.shop_3d_pistons_mega
+                    RealMoneyProduct.CAPITAL_1M -> R.drawable.shop_3d_cash_case
+                    RealMoneyProduct.VIP_COMBO -> R.drawable.shop_3d_vip_crown
+                    RealMoneyProduct.MAGNATA_PACK -> R.drawable.shop_3d_pistons_mega
+                    RealMoneyProduct.MYSTERY_CRATE_REAL -> R.drawable.shop_3d_crate
+                    RealMoneyProduct.CAR_PASS_VIP -> R.drawable.shop_3d_vip_crown
                 }
-                CashShopRichCard(
-                    item = item,
+                RealMoneyProductCard(
+                    product = product,
                     iconRes = iconRes,
-                    canAfford = gameState.cash >= item.cashCost,
-                    onBuy = { onBuyCashShopItem(item) }
+                    onBuy = { checkoutProduct = product }
                 )
             }
         } else {
@@ -975,6 +975,17 @@ private fun LojaOficinaTab(
                 )
             }
         }
+    }
+
+    checkoutProduct?.let { selected ->
+        RealMoneyCheckoutDialog(
+            product = selected,
+            onDismiss = { checkoutProduct = null },
+            onConfirm = { method ->
+                checkoutProduct = null
+                onCompleteRealMoneyPurchase(selected, method)
+            }
+        )
     }
 }
 
@@ -1472,10 +1483,9 @@ private fun BoostRichCard(
 }
 
 @Composable
-private fun CashShopRichCard(
-    item: CashShopItem,
+private fun RealMoneyProductCard(
+    product: RealMoneyProduct,
     @DrawableRes iconRes: Int,
-    canAfford: Boolean,
     onBuy: () -> Unit
 ) {
     Card(
@@ -1493,26 +1503,26 @@ private fun CashShopRichCard(
         ) {
             Image(
                 painter = painterResource(id = iconRes),
-                contentDescription = item.title,
+                contentDescription = product.title,
                 modifier = Modifier.size(58.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = item.tagText,
+                    text = product.tagText,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.5.sp,
                     color = StradaleColors.RacingGreen
                 )
                 Text(
-                    text = item.title,
+                    text = product.title,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 14.5.sp,
                     color = StradaleColors.TextPrimary
                 )
                 Text(
-                    text = item.description,
+                    text = product.description,
                     fontSize = 11.5.sp,
                     color = StradaleColors.TextSecondary,
                     maxLines = 2
@@ -1521,24 +1531,168 @@ private fun CashShopRichCard(
             Spacer(modifier = Modifier.width(8.dp))
             Button(
                 onClick = onBuy,
-                enabled = canAfford,
                 shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 9.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = StradaleColors.RacingGreen,
-                    contentColor = Color.White,
-                    disabledContainerColor = Color(0xFFE5ECE9),
-                    disabledContentColor = Color(0xFF6B7C75)
+                    contentColor = Color.White
                 )
             ) {
                 Text(
-                    text = CurrencyFormatter.formatCompactBrl(item.cashCost),
+                    text = product.priceLabel,
                     fontWeight = FontWeight.Black,
-                    fontSize = 12.sp
+                    fontSize = 12.5.sp
                 )
             }
         }
     }
+}
+
+@Composable
+private fun RealMoneyCheckoutDialog(
+    product: RealMoneyProduct,
+    onDismiss: () -> Unit,
+    onConfirm: (paymentMethod: String) -> Unit
+) {
+    var selectedMethod by remember { mutableStateOf("PIX") }
+    val methods = listOf("PIX", "Google Play", "Cartão")
+    val iconRes = when (product) {
+        RealMoneyProduct.PISTONS_500 -> R.drawable.shop_3d_pistons_pack
+        RealMoneyProduct.PISTONS_2000 -> R.drawable.shop_3d_pistons_mega
+        RealMoneyProduct.CAPITAL_1M -> R.drawable.shop_3d_cash_case
+        RealMoneyProduct.VIP_COMBO -> R.drawable.shop_3d_vip_crown
+        RealMoneyProduct.MAGNATA_PACK -> R.drawable.shop_3d_pistons_mega
+        RealMoneyProduct.MYSTERY_CRATE_REAL -> R.drawable.shop_3d_crate
+        RealMoneyProduct.CAR_PASS_VIP -> R.drawable.shop_3d_vip_crown
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(id = iconRes),
+                    contentDescription = product.title,
+                    modifier = Modifier.size(48.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = "STRADALE STORE · CHECKOUT",
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.6.sp,
+                        color = StradaleColors.RacingGreen
+                    )
+                    Text(
+                        text = product.title,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Black,
+                        color = StradaleColors.TextPrimary
+                    )
+                }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFF3F8F5),
+                    border = BorderStroke(1.dp, StradaleColors.Divider)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "VOCÊ RECEBE IMEDIATAMENTE",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = StradaleColors.TextSecondary
+                        )
+                        Text(
+                            text = product.rewardSummary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = StradaleColors.DeepEmerald
+                        )
+                        Text(
+                            text = "SKU: ${product.skuId}",
+                            fontSize = 10.sp,
+                            color = StradaleColors.TextSecondary
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Forma de pagamento",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = StradaleColors.TextPrimary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    methods.forEach { method ->
+                        val active = selectedMethod == method
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { selectedMethod = method },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (active) StradaleColors.DeepEmerald else Color(0xFFF3F6F4),
+                            border = BorderStroke(1.dp, if (active) StradaleColors.LimeNeon else StradaleColors.Divider)
+                        ) {
+                            Text(
+                                text = method,
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (active) StradaleColors.LimeNeon else StradaleColors.TextPrimary,
+                                maxLines = 1,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFFFEF3C7)
+                ) {
+                    Text(
+                        text = "Ambiente de teste (APK direto): nenhuma cobrança real será feita no seu cartão ou PIX.",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        fontSize = 10.5.sp,
+                        color = Color(0xFF92400E)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(selectedMethod) },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = StradaleColors.RacingGreen,
+                    contentColor = Color.White
+                )
+            ) {
+                Text("Pagar ${product.priceLabel}", fontWeight = FontWeight.Black)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar", color = StradaleColors.TextSecondary)
+            }
+        }
+    )
 }
 
 @Composable

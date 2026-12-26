@@ -246,47 +246,69 @@ enum class BoostType(val title: String, val description: String, val pistonsCost
     MYSTERY_CRATE("Caixa Misteriosa de Carro", "Ganhe um carro Incomum, Raro ou Épico no estoque", 800, 1)
 }
 
-enum class CashShopItem(
+enum class RealMoneyProduct(
+    val skuId: String,
     val title: String,
     val description: String,
     val tagText: String,
-    val cashCost: Long
+    val priceLabel: String,
+    val rewardSummary: String
 ) {
-    PISTONS_SMALL(
+    CAR_PASS_VIP(
+        "stradale_car_pass_vip",
+        "Pacote Purosangue VIP",
+        "Ferrari Purosangue no estoque + 10× IPVA + 10× Super Lucro + 10× Voltar",
+        "STRADALE CAR PASS · EXCLUSIVO",
+        "R$ 19,90",
+        "Ferrari Purosangue + 30 Boosts VIP"
+    ),
+    MYSTERY_CRATE_REAL(
+        "stradale_mystery_crate_epic",
+        "Caixa Misteriosa Épica",
+        "Sorteie um carro Raro, Épico ou Lendário direto na sua garagem",
+        "DESTAQUE · SORTEIO GARANTIDO",
+        "R$ 9,90",
+        "1× Carro Raro, Épico ou Lendário"
+    ),
+    PISTONS_500(
+        "stradale_pistons_500",
         "Pacote +500 Pistões",
-        "Converta saldo do caixa em Pistões para a oficina e sorteios",
-        "RECARGA · +500 PISTÕES",
-        150_000L
+        "Recarga rápida de Pistões para boosts, sorteios e oficina",
+        "RECARGA · INICIANTE",
+        "R$ 4,90",
+        "+500 Pistões na conta"
     ),
-    PISTONS_MEGA(
+    PISTONS_2000(
+        "stradale_pistons_2000",
         "Baú +2.000 Pistões",
-        "Super pacote de Pistões com 17% de desconto no valor unitário",
-        "MELHOR OFERTA · -17%",
-        500_000L
+        "Pacote campeão com +33% de Pistões bônus inclusos",
+        "MAIS POPULAR · +33% BÔNUS",
+        "R$ 14,90",
+        "+2.000 Pistões na conta"
     ),
-    MYSTERY_CRATE_CASH(
-        "Caixa Misteriosa de Carro",
-        "Sorteie um carro Incomum, Raro ou Épico pagando em dinheiro",
-        "SORTEIO · COM DINHEIRO",
-        260_000L
+    CAPITAL_1M(
+        "stradale_capital_1m",
+        "Maleta de Capital +R$ 1 mi",
+        "Injete R$ 1 milhão em dinheiro do jogo direto no caixa da loja",
+        "CAPITAL IMEDIATO",
+        "R$ 12,90",
+        "+R$ 1.000.000 no caixa da loja"
     ),
-    VIP_COMBO_CASH(
+    VIP_COMBO(
+        "stradale_combo_vip",
         "Combo Vendedor VIP",
-        "Receba 5× IPVA Pago + 5× Super Lucro + 10× Voltar de uma vez",
-        "COMBO COMPLETO · 20 BOOSTS",
-        220_000L
+        "5× IPVA Pago + 5× Super Lucro + 10× Voltar + 500 Pistões",
+        "COMBO COMPLETO",
+        "R$ 19,90",
+        "20 Boosts + 500 Pistões"
     ),
-    IPVA_CASH(
-        "Pacote 5× IPVA Pago",
-        "+15% de chance de fechar cada negociação no caixa",
-        "+15% FECHAMENTO",
-        75_000L
-    ),
-    SUPER_LUCRO_CASH(
-        "Pacote 5× Super Lucro",
-        "Multiplica o lucro líquido das suas vendas por 1,5×",
-        "LUCRO 1,5×",
-        120_000L
+    MAGNATA_PACK(
+        "stradale_pack_magnata",
+        "Mega Pacote Magnata",
+        "+6.500 Pistões + R$ 2 mi no caixa + 10× Super Lucro",
+        "MELHOR CUSTO-BENEFÍCIO",
+        "R$ 39,90",
+        "+6.500 Pistões + R$ 2 mi + 10× Lucro"
     )
 }
 
