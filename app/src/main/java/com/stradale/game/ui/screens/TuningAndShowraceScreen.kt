@@ -494,11 +494,15 @@ fun LojaShowraceTab(
                             val active = car.instanceId == selectedCar.instanceId
                             Surface(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(14.dp))
                                     .clickable { selectedCarId = car.instanceId },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (active) Color.White else Color.White.copy(alpha = 0.10f),
-                                border = BorderStroke(1.dp, if (active) StradaleColors.LimeNeon else Color.White.copy(alpha = 0.2f))
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.White,
+                                border = BorderStroke(
+                                    width = if (active) 2.5.dp else 1.dp,
+                                    color = if (active) StradaleColors.LimeNeon else Color.White.copy(alpha = 0.35f)
+                                ),
+                                shadowElevation = if (active) 4.dp else 0.dp
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -507,7 +511,7 @@ fun LojaShowraceTab(
                                     CarIllustration(
                                         modelId = car.modelId,
                                         bodyType = m?.bodyType ?: BodyType.SEDA,
-                                        modifier = Modifier.size(width = 46.dp, height = 26.dp)
+                                        modifier = Modifier.size(width = 50.dp, height = 28.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {
@@ -515,14 +519,14 @@ fun LojaShowraceTab(
                                             text = m?.name ?: car.modelId,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = if (active) StradaleColors.DeepEmerald else Color.White,
+                                            color = if (active) StradaleColors.DeepEmerald else StradaleColors.TextPrimary,
                                             maxLines = 1
                                         )
                                         Text(
                                             text = "$score pts · ${StradaleEngine.effectiveHorsepower(car, m)} cv",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (active) StradaleColors.RacingGreen else StradaleColors.LimeNeon
+                                            color = if (active) StradaleColors.AcceptGreen else StradaleColors.TextSecondary
                                         )
                                     }
                                 }
