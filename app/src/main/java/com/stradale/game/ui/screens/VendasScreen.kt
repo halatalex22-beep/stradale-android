@@ -1146,7 +1146,7 @@ private fun NegotiationDialog(
                                     )
                                     if (approved != null) {
                                         Text(
-                                            text = "Score ${approved.creditScore} · ${approved.installments}× de ${CurrencyFormatter.formatBrl(approved.monthlyPayment)}",
+                                            text = "Score ${approved.creditScore} · ${approved.installments}× de ${CurrencyFormatter.formatFullBrl(approved.monthlyPayment)}",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = StradaleColors.TextPrimary

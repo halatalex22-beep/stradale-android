@@ -102,10 +102,10 @@ fun BankFinancingDialog(
 
     // Deterministic credit bureau profile for this customer
     val hash = remember(customer.id) { abs(customer.id.hashCode()) }
-    val creditScore = remember(customer.id, customer.scamChancePercent) {
+    val creditScore = remember(customer.id, customer.defaultRiskPercent) {
         val base = when {
-            customer.scamChancePercent <= 2 -> 730 + (hash % 210) // 730..939
-            customer.scamChancePercent <= 10 -> 580 + (hash % 210) // 580..789
+            customer.defaultRiskPercent <= 2 -> 730 + (hash % 210) // 730..939
+            customer.defaultRiskPercent <= 10 -> 580 + (hash % 210) // 580..789
             else -> 390 + (hash % 220) // 390..609
         }
         base.coerceIn(340, 965)
@@ -516,7 +516,7 @@ fun BankFinancingDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text("Parcela estimada", fontSize = 11.sp, color = Color.White.copy(alpha = 0.72f))
-                                Text("${installments}× de ${CurrencyFormatter.formatBrl(monthlyPayment)}", fontSize = 13.sp, fontWeight = FontWeight.Black, color = StradaleColors.LimeNeon)
+                                Text("${installments}× de ${CurrencyFormatter.formatFullBrl(monthlyPayment)}", fontSize = 13.sp, fontWeight = FontWeight.Black, color = StradaleColors.LimeNeon)
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
