@@ -10,10 +10,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -200,32 +205,46 @@ fun BankFinancingDialog(
         else -> Triple("RISCO ALTO", Color(0xFFDC2626), Color(0xFFFEE2E2))
     }
 
+    val scrollState = rememberScrollState()
+    LaunchedEffect(approvedResult, rejectionReason) {
+        if (approvedResult != null || rejectionReason != null) {
+            delay(80L)
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp),
+                .fillMaxHeight(0.88f)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             shape = RoundedCornerShape(26.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
             elevation = CardDefaults.cardElevation(defaultElevation = 14.dp)
         ) {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                // Dark Banking Header
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Sticky Dark Banking Header
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Brush.horizontalGradient(listOf(Color(0xFF03261E), Color(0xFF0B3D32))))
-                        .padding(16.dp)
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             Image(
                                 painter = painterResource(id = R.drawable.ic_stradale_patrimonio),
                                 contentDescription = "Banco",
@@ -267,8 +286,13 @@ fun BankFinancingDialog(
                     }
                 }
 
+                // Scrollable Middle Content
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(scrollState)
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // 1. Bureau / Score Serasa Card
@@ -586,15 +610,30 @@ fun BankFinancingDialog(
                                 }
                             }
                         }
+                    }
+                }
+
+                // Sticky Bottom Action Bar (always visible & never clipped)
+                HorizontalDivider(color = StradaleColors.Divider, thickness = 1.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.White)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    if (approvedResult != null) {
                         Button(
                             onClick = { onApproved(approvedResult!!) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp),
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = StradaleColors.AcceptGreen)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StradaleColors.AcceptGreen,
+                                contentColor = Color.White
+                            )
                         ) {
-                            Text("Aplicar Financiamento na Venda", fontWeight = FontWeight.Black, fontSize = 13.5.sp)
+                            Text("Aplicar Financiamento na Venda ✓", fontWeight = FontWeight.Black, fontSize = 13.5.sp)
                         }
                     } else {
                         Button(
@@ -627,7 +666,10 @@ fun BankFinancingDialog(
                                 .height(48.dp),
                             shape = RoundedCornerShape(14.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = StradaleColors.RacingGreen)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StradaleColors.RacingGreen,
+                                contentColor = Color.White
+                            )
                         ) {
                             Text(
                                 text = if (isSubmittingToBank) "Analisando ficha no banco..." else "Enviar Ficha para Análise",
