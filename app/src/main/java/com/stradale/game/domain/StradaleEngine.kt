@@ -699,7 +699,7 @@ object StradaleEngine {
             description = "SUVs valorizam +15% nas vendas agora!",
             closingBonusPercent = 6,
             profitBonusPercent = 15,
-            boostedBodyType = BodyType.SUV,
+            boostedBodyType = com.stradale.game.model.BodyType.SUV,
             accentHex = 0xFF047857
         ),
         com.stradale.game.model.MarketEvent(
@@ -718,7 +718,7 @@ object StradaleEngine {
             description = "Esportivos e Superesportivos rendem +18% de lucro extra!",
             closingBonusPercent = 8,
             profitBonusPercent = 18,
-            boostedBodyType = BodyType.ESPORTIVO,
+            boostedBodyType = com.stradale.game.model.BodyType.ESPORTIVO,
             accentHex = 0xFFDC2626
         ),
         com.stradale.game.model.MarketEvent(

@@ -69,7 +69,7 @@ fun AuctionDialog(
     var lotSeed by remember { mutableIntStateOf(0) }
 
     val lotCar = remember(lotSeed) {
-        val affordable = CarCatalog.cars.filter { it.basePrice <= (gameState.cash * 1.4).coerceAtLeast(180_000L) }
+        val affordable = CarCatalog.cars.filter { it.basePrice <= (gameState.cash * 1.4).toLong().coerceAtLeast(180_000L) }
             .ifEmpty { CarCatalog.cars.take(10) }
         affordable.random()
     }
