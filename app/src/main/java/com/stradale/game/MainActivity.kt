@@ -389,70 +389,90 @@ private fun StradaleTopHud(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Sleek Header Chat Icon Button with live badge
-                    Box(contentAlignment = Alignment.TopEnd) {
-                        Surface(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .clickable(onClick = onChatClick),
-                            shape = CircleShape,
-                            color = if (unreadChatCount > 0) StradaleColors.LimeNeon.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.11f),
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = if (unreadChatCount > 0) StradaleColors.LimeNeon else Color.White.copy(alpha = 0.22f)
-                            )
+                    // Sleek 36dp Chat Pill with clean inline counter (never clipped or squished)
+                    val chatCount = if (unreadChatCount > 0) unreadChatCount else openChatCount
+                    val hasUnread = unreadChatCount > 0
+                    Surface(
+                        modifier = Modifier
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onChatClick),
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (hasUnread) StradaleColors.LimeNeon.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.10f),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (hasUnread) StradaleColors.LimeNeon else Color.White.copy(alpha = 0.22f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = if (chatCount > 0) 9.dp else 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Forum,
-                                    contentDescription = "Chat de Negociação",
-                                    tint = if (unreadChatCount > 0) StradaleColors.LimeNeon else Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        if (unreadChatCount > 0 || openChatCount > 0) {
-                            Surface(
-                                modifier = Modifier.offset(x = 4.dp, y = (-3).dp),
-                                shape = CircleShape,
-                                color = if (unreadChatCount > 0) StradaleColors.LimeNeon else StradaleColors.MintAccent
-                            ) {
-                                Text(
-                                    text = "${if (unreadChatCount > 0) unreadChatCount else openChatCount}",
-                                    modifier = Modifier.padding(horizontal = 4.5.dp, vertical = 0.5.dp),
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = StradaleColors.DeepEmerald
-                                )
+                            Icon(
+                                imageVector = Icons.Rounded.Forum,
+                                contentDescription = "Chat de Negociação",
+                                tint = if (hasUnread) StradaleColors.LimeNeon else Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            if (chatCount > 0) {
+                                Surface(
+                                    shape = RoundedCornerShape(7.dp),
+                                    color = if (hasUnread) StradaleColors.LimeNeon else StradaleColors.MintAccent
+                                ) {
+                                    Text(
+                                        text = "$chatCount",
+                                        modifier = Modifier.padding(horizontal = 5.5.dp, vertical = 1.dp),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = StradaleColors.DeepEmerald,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
 
+                    // Matching 36dp Level + Ranking Pill with highlighted #rank badge
                     Surface(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(99.dp))
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable(onClick = onRankClick),
-                        shape = RoundedCornerShape(99.dp),
-                        color = Color.White.copy(alpha = 0.11f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White.copy(alpha = 0.10f),
                         border = BorderStroke(1.dp, StradaleColors.LimeNeon.copy(alpha = 0.45f))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.padding(start = 9.dp, end = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.ic_stradale_trophy),
                                 contentDescription = "Ranking",
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = "Nv $level · #$rank",
-                                color = StradaleColors.LimeNeon,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.ExtraBold
+                                text = "Nv $level",
+                                color = Color.White,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
                             )
+                            Surface(
+                                shape = RoundedCornerShape(7.dp),
+                                color = if (rank == 1) Color(0xFFFACC15) else StradaleColors.LimeNeon
+                            ) {
+                                Text(
+                                    text = "#$rank",
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = StradaleColors.DeepEmerald,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
