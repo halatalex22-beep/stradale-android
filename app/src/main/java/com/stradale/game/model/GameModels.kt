@@ -144,7 +144,28 @@ data class GameState(
     val activeChats: List<NegotiationChat> = emptyList(),
     val showraceWins: Int = 0,
     val hasCarPass: Boolean = false,
-    val ownedBusinesses: Map<String, Int> = emptyMap()
+    val ownedBusinesses: Map<String, Int> = emptyMap(),
+    val claimedFreePassTiers: List<Int> = emptyList(),
+    val claimedVipPassTiers: List<Int> = emptyList()
+)
+
+data class CarPassReward(
+    val title: String,
+    val subtitle: String,
+    val cashReward: Long = 0L,
+    val pistonsReward: Int = 0,
+    val ipvaReward: Int = 0,
+    val superLucroReward: Int = 0,
+    val undoReward: Int = 0,
+    val carModelId: String? = null,
+    val mysteryCrateTier: String? = null // "RARE", "EPIC", "LEGENDARY"
+)
+
+data class CarPassTier(
+    val level: Int,
+    val requiredXp: Int,
+    val freeReward: CarPassReward,
+    val vipReward: CarPassReward
 )
 
 @Serializable

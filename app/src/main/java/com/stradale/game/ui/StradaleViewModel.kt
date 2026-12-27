@@ -582,6 +582,39 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         showFeedback("STRADALE CAR PASS ativado! Ferrari Purosangue + 10× Boosts liberados!", true)
     }
 
+    fun claimCarPassReward(tierNumber: Int, isVip: Boolean) {
+        val current = _uiState.value.gameState
+        if (isVip && !current.hasCarPass) {
+            showFeedback("Ative o STRADALE CAR PASS VIP para resgatar as recompensas douradas!", false)
+            return
+        }
+        val result = StradaleEngine.claimCarPassReward(current, tierNumber, isVip) ?: return
+        val (updated, wonModel) = result
+        persistAndUpdate(updated)
+        if (wonModel != null) {
+            val units = updated.ownedCars.count { !it.inCollection && it.modelId == wonModel.id }
+            _uiState.update {
+                it.copy(
+                    purchaseResultOverlay = PurchaseResultOverlay(
+                        carModelId = wonModel.id,
+                        carName = wonModel.name,
+                        year = wonModel.year,
+                        horsepower = wonModel.horsepower,
+                        bodyType = wonModel.bodyType,
+                        rarity = wonModel.rarity,
+                        purchasePrice = 0L,
+                        unitsInStore = units,
+                        newCash = updated.cash,
+                        newPatrimonio = StradaleEngine.calculatePatrimonio(updated)
+                    )
+                )
+            }
+        }
+        val tier = StradaleEngine.carPassTiers.firstOrNull { it.level == tierNumber }
+        val rewardTitle = if (isVip) tier?.vipReward?.title else tier?.freeReward?.title
+        showFeedback("Pass Nível $tierNumber resgatado: ${rewardTitle ?: "Recompensa"}!", true)
+    }
+
     fun buyOrUpgradeBusiness(businessId: String) {
         val current = _uiState.value.gameState
         val unit = CarCatalog.businesses.firstOrNull { it.id == businessId } ?: return

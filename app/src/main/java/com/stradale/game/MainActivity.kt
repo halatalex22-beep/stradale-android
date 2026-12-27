@@ -226,6 +226,7 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                         onBuyBoost = viewModel::buyBoost,
                         onCompleteRealMoneyPurchase = viewModel::completeRealMoneyPurchase,
                         onActivateCarPass = viewModel::activateCarPass,
+                        onClaimCarPassReward = viewModel::claimCarPassReward,
                         onBuyOrUpgradeBusiness = viewModel::buyOrUpgradeBusiness,
                         onTuneCar = viewModel::tuneCar,
                         onCompleteShowrace = viewModel::recordShowraceResult,

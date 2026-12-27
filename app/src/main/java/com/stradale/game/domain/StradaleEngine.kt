@@ -617,6 +617,162 @@ object StradaleEngine {
         return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
     }
 
+    // --- STRADALE CAR PASS (Temporada 1 · 10 Níveis) ---
+
+    val carPassTiers: List<com.stradale.game.model.CarPassTier> = listOf(
+        com.stradale.game.model.CarPassTier(
+            level = 1,
+            requiredXp = 250,
+            freeReward = com.stradale.game.model.CarPassReward("+R$ 50 mil", "Capital no caixa", cashReward = 50_000L),
+            vipReward = com.stradale.game.model.CarPassReward("+500 Pistões", "Recarga VIP", pistonsReward = 500)
+        ),
+        com.stradale.game.model.CarPassTier(
+            level = 2,
+            requiredXp = 500,
+            freeReward = com.stradale.game.model.CarPassReward("+250 Pistões", "Oficina & sorteios", pistonsReward = 250),
+            vipReward = com.stradale.game.model.CarPassReward("5× Super Lucro", "Lucro 1,5×", superLucroReward = 5)
+        ),
+        com.stradale.game.model.CarPassTier(
+            level = 3,
+            requiredXp = 800,
+            freeReward = com.stradale.game.model.CarPassReward("3× IPVA Pago", "+15% fechamento", ipvaReward = 3),
+            vipReward = com.stradale.game.model.CarPassReward("+R$ 300 mil", "Injeção VIP", cashReward = 300_000L)
+        ),
+        com.stradale.game.model.CarPassTier(
+            level = 4,
+            requiredXp = 1_200,
+            freeReward = com.stradale.game.model.CarPassReward("+R$ 150 mil", "Capital no caixa", cashReward = 150_000L),
+            vipReward = com.stradale.game.model.CarPassReward("Caixa Épica", "Carro Raro ou Épico", mysteryCrateTier = "EPIC")
+        ),
+        com.stradale.game.model.CarPassTier(
+            level = 5,
+            requiredXp = 1_600,
+            freeReward = com.stradale.game.model.CarPassReward("3× Super Lucro", "Lucro 1,5×", superLucroReward = 3),
+            vipReward = com.stradale.game.model.CarPassReward("Skyline GT-R R34", "Carro exclusivo no pátio", carModelId = "nissan_skyline_r34")
+        ),
+        com.stradale.game.model.CarPassTier(
+            level = 6,
+            requiredXp = 2_100,
+            freeReward = com.stradale.game.model.CarPassReward("+600 Pistões", "Bônus de temporada", pistonsReward = 600),
+            vipReward = com.stradale.game.model.CarPassReward("+1.500 Pistões", "Baú VIP", pistonsReward = 1_500)
+        ),
+        com.stradale.game.model.CarPassTier(
+            level = 7,
+            requiredXp = 2_700,
+            freeReward = com.stradale.game.model.CarPassReward("5× Voltar + 3× IPVA", "Kit Vendedor", undoReward = 5, ipvaReward = 3),
+            vipReward = com.stradale.game.model.CarPassReward("10× IPVA + 10× Lucro", "Combo Magnata", ipvaReward = 10, superLucroReward = 10)
+        ),
+        com.stradale.game.model.CarPassTier(
+            level = 8,
+            requiredXp = 3_400,
+            freeReward = com.stradale.game.model.CarPassReward("Caixa Misteriosa", "Incomum ou Raro", mysteryCrateTier = "RARE"),
+            vipReward = com.stradale.game.model.CarPassReward("+R$ 1,5 mi", "Mega bônus caixa", cashReward = 1_500_000L)
+        ),
+        com.stradale.game.model.CarPassTier(
+            level = 9,
+            requiredXp = 4_200,
+            freeReward = com.stradale.game.model.CarPassReward("+R$ 500 mil", "Capital avançado", cashReward = 500_000L),
+            vipReward = com.stradale.game.model.CarPassReward("Caixa Lendária", "Épico ou Lendário", mysteryCrateTier = "LEGENDARY")
+        ),
+        com.stradale.game.model.CarPassTier(
+            level = 10,
+            requiredXp = 5_000,
+            freeReward = com.stradale.game.model.CarPassReward("Porsche 911 GT3", "Recompensa final grátis!", carModelId = "porsche_911_gt3"),
+            vipReward = com.stradale.game.model.CarPassReward("Ferrari Purosangue", "+3.000 Pistões VIP!", carModelId = "ferrari_purosangue", pistonsReward = 3_000)
+        )
+    )
+
+    fun calculatePassXp(state: GameState): Int {
+        val salesXp = state.totalSales * 100
+        val raceXp = state.showraceWins * 150
+        val bizXp = state.ownedBusinesses.values.sum() * 80
+        return salesXp + raceXp + bizXp
+    }
+
+    fun calculatePassLevel(xp: Int): Int {
+        return carPassTiers.count { xp >= it.requiredXp }
+    }
+
+    fun unclaimedPassRewardsCount(state: GameState): Int {
+        val xp = calculatePassXp(state)
+        var count = 0
+        for (tier in carPassTiers) {
+            if (xp >= tier.requiredXp) {
+                if (tier.level !in state.claimedFreePassTiers) count++
+                if (state.hasCarPass && tier.level !in state.claimedVipPassTiers) count++
+            }
+        }
+        return count
+    }
+
+    fun claimCarPassReward(
+        state: GameState,
+        tierNumber: Int,
+        isVip: Boolean
+    ): Pair<GameState, CarModel?>? {
+        val tier = carPassTiers.firstOrNull { it.level == tierNumber } ?: return null
+        if (calculatePassXp(state) < tier.requiredXp) return null
+        if (isVip && !state.hasCarPass) return null
+        if (!isVip && tierNumber in state.claimedFreePassTiers) return null
+        if (isVip && tierNumber in state.claimedVipPassTiers) return null
+
+        val reward = if (isVip) tier.vipReward else tier.freeReward
+        var wonModel: CarModel? = null
+        val newOwnedCars = state.ownedCars.toMutableList()
+
+        if (reward.carModelId != null) {
+            val m = CarCatalog.findById(reward.carModelId)
+            if (m != null) {
+                wonModel = m
+                newOwnedCars.add(
+                    0,
+                    OwnedCar(
+                        instanceId = "pass-${tierNumber}-${if (isVip) "vip" else "free"}-${UUID.randomUUID()}",
+                        modelId = m.id,
+                        purchasePrice = (m.basePrice * 0.70).toLong(),
+                        currentValuation = m.basePrice,
+                        inCollection = false,
+                        acquiredAtMillis = System.currentTimeMillis()
+                    )
+                )
+            }
+        } else if (reward.mysteryCrateTier != null) {
+            val pool = when (reward.mysteryCrateTier) {
+                "LEGENDARY" -> CarCatalog.cars.filter { it.rarity == CarRarity.EPICO || it.rarity == CarRarity.LENDARIO }
+                "EPIC" -> CarCatalog.cars.filter { it.rarity == CarRarity.RARO || it.rarity == CarRarity.EPICO }
+                else -> CarCatalog.cars.filter { it.rarity == CarRarity.INCOMUM || it.rarity == CarRarity.RARO }
+            }
+            val m = pool.randomOrNull()
+            if (m != null) {
+                wonModel = m
+                newOwnedCars.add(
+                    0,
+                    OwnedCar(
+                        instanceId = "pass-crate-${tierNumber}-${UUID.randomUUID()}",
+                        modelId = m.id,
+                        purchasePrice = (m.basePrice * 0.72).toLong(),
+                        currentValuation = m.basePrice,
+                        inCollection = false,
+                        acquiredAtMillis = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+
+        val updated = state.copy(
+            cash = state.cash + reward.cashReward,
+            pistons = state.pistons + reward.pistonsReward,
+            ipvaCount = state.ipvaCount + reward.ipvaReward,
+            superLucroCount = state.superLucroCount + reward.superLucroReward,
+            undoCount = state.undoCount + reward.undoReward,
+            ownedCars = newOwnedCars,
+            claimedFreePassTiers = if (!isVip) state.claimedFreePassTiers + tierNumber else state.claimedFreePassTiers,
+            claimedVipPassTiers = if (isVip) state.claimedVipPassTiers + tierNumber else state.claimedVipPassTiers
+        )
+        val newPat = calculatePatrimonio(updated)
+        return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24)) to wonModel
+    }
+
     fun grantRealMoneyProduct(state: GameState, product: com.stradale.game.model.RealMoneyProduct): GameState {
         val updated = when (product) {
             com.stradale.game.model.RealMoneyProduct.CAR_PASS_VIP -> {
