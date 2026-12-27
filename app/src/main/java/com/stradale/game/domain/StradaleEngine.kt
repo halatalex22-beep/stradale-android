@@ -617,70 +617,85 @@ object StradaleEngine {
         return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
     }
 
-    // --- STRADALE CAR PASS (Temporada 1 · 10 Níveis) ---
+    // --- STRADALE CAR PASS (Temporada 1 · 50 Níveis Balanceados) ---
 
-    val carPassTiers: List<com.stradale.game.model.CarPassTier> = listOf(
+    val carPassTiers: List<com.stradale.game.model.CarPassTier> = (1..50).map { lvl ->
+        val rawXp = lvl * 200 + ((lvl * (lvl - 1)) / 2) * 26
+        val reqXp = ((rawXp + 25) / 50) * 50
+
+        // Free Track: modest, fair progression (no excessive freebies early on)
+        val freeReward = when (lvl) {
+            10 -> com.stradale.game.model.CarPassReward("Caixa Incomum", "Marco Nível 10", mysteryCrateTier = "RARE")
+            20 -> com.stradale.game.model.CarPassReward("Golf GTI Sapão", "Marco Nível 20", carModelId = "vw_golf_gti_sapao")
+            30 -> com.stradale.game.model.CarPassReward("Caixa Rara", "Marco Nível 30", mysteryCrateTier = "EPIC")
+            40 -> com.stradale.game.model.CarPassReward("BMW M3 Comp.", "Marco Nível 40", carModelId = "bmw_m3_competition")
+            50 -> com.stradale.game.model.CarPassReward("Porsche 911 GT3", "Prêmio Final Nv 50!", carModelId = "porsche_911_gt3")
+            else -> when (lvl % 5) {
+                1 -> {
+                    val cash = (15_000L + lvl * 4_500L) / 5_000L * 5_000L
+                    com.stradale.game.model.CarPassReward("+${com.stradale.game.util.CurrencyFormatter.formatCompactBrl(cash)}", "Bônus no caixa", cashReward = cash)
+                }
+                2 -> {
+                    val pts = 40 + (lvl * 5)
+                    com.stradale.game.model.CarPassReward("+$pts Pistões", "Oficina & loja", pistonsReward = pts)
+                }
+                3 -> {
+                    val qty = if (lvl >= 30) 2 else 1
+                    com.stradale.game.model.CarPassReward("${qty}× IPVA Pago", "+15% fechamento", ipvaReward = qty)
+                }
+                4 -> {
+                    val qty = if (lvl >= 25) 3 else 2
+                    com.stradale.game.model.CarPassReward("${qty}× Voltar", "Recuperar cliente", undoReward = qty)
+                }
+                else -> {
+                    val qty = if (lvl >= 35) 2 else 1
+                    com.stradale.game.model.CarPassReward("${qty}× Super Lucro", "Lucro 1,5×", superLucroReward = qty)
+                }
+            }
+        }
+
+        // VIP Track: exciting premium rewards & exclusive cars at every 10 levels
+        val vipReward = when (lvl) {
+            10 -> com.stradale.game.model.CarPassReward("Lancer Evo IX", "Exclusivo VIP Nv 10", carModelId = "mitsubishi_lancer_evo9")
+            15 -> com.stradale.game.model.CarPassReward("Caixa Rara", "Sorteio VIP Nv 15", mysteryCrateTier = "RARE")
+            20 -> com.stradale.game.model.CarPassReward("Supra MK4 Turbo", "Exclusivo VIP Nv 20", carModelId = "toyota_supra_mk4")
+            25 -> com.stradale.game.model.CarPassReward("Caixa Épica", "Sorteio VIP Nv 25", mysteryCrateTier = "EPIC")
+            30 -> com.stradale.game.model.CarPassReward("Skyline GT-R R34", "Exclusivo VIP Nv 30", carModelId = "nissan_skyline_r34")
+            35 -> com.stradale.game.model.CarPassReward("Caixa Épica", "Sorteio VIP Nv 35", mysteryCrateTier = "EPIC")
+            40 -> com.stradale.game.model.CarPassReward("Huracán STO", "Exclusivo VIP Nv 40", carModelId = "lamborghini_huracan_sto")
+            45 -> com.stradale.game.model.CarPassReward("Caixa Lendária", "Sorteio VIP Nv 45", mysteryCrateTier = "LEGENDARY")
+            50 -> com.stradale.game.model.CarPassReward("Ferrari Purosangue", "+2.500 Pistões VIP!", carModelId = "ferrari_purosangue", pistonsReward = 2_500)
+            else -> when (lvl % 5) {
+                1 -> {
+                    val pts = 120 + (lvl * 15)
+                    com.stradale.game.model.CarPassReward("+$pts Pistões", "Recarga VIP", pistonsReward = pts)
+                }
+                2 -> {
+                    val qty = if (lvl >= 30) 4 else 2
+                    com.stradale.game.model.CarPassReward("${qty}× Super Lucro", "Lucro 1,5× VIP", superLucroReward = qty)
+                }
+                3 -> {
+                    val cash = (60_000L + lvl * 22_000L) / 10_000L * 10_000L
+                    com.stradale.game.model.CarPassReward("+${com.stradale.game.util.CurrencyFormatter.formatCompactBrl(cash)}", "Injeção VIP", cashReward = cash)
+                }
+                4 -> {
+                    val qty = if (lvl >= 30) 5 else 3
+                    com.stradale.game.model.CarPassReward("${qty}× IPVA Pago", "+15% fechamento", ipvaReward = qty)
+                }
+                else -> {
+                    val qty = if (lvl >= 30) 4 else 3
+                    com.stradale.game.model.CarPassReward("${qty}× IPVA + ${qty}× Lucro", "Combo VIP", ipvaReward = qty, superLucroReward = qty)
+                }
+            }
+        }
+
         com.stradale.game.model.CarPassTier(
-            level = 1,
-            requiredXp = 250,
-            freeReward = com.stradale.game.model.CarPassReward("+R$ 50 mil", "Capital no caixa", cashReward = 50_000L),
-            vipReward = com.stradale.game.model.CarPassReward("+500 Pistões", "Recarga VIP", pistonsReward = 500)
-        ),
-        com.stradale.game.model.CarPassTier(
-            level = 2,
-            requiredXp = 500,
-            freeReward = com.stradale.game.model.CarPassReward("+250 Pistões", "Oficina & sorteios", pistonsReward = 250),
-            vipReward = com.stradale.game.model.CarPassReward("5× Super Lucro", "Lucro 1,5×", superLucroReward = 5)
-        ),
-        com.stradale.game.model.CarPassTier(
-            level = 3,
-            requiredXp = 800,
-            freeReward = com.stradale.game.model.CarPassReward("3× IPVA Pago", "+15% fechamento", ipvaReward = 3),
-            vipReward = com.stradale.game.model.CarPassReward("+R$ 300 mil", "Injeção VIP", cashReward = 300_000L)
-        ),
-        com.stradale.game.model.CarPassTier(
-            level = 4,
-            requiredXp = 1_200,
-            freeReward = com.stradale.game.model.CarPassReward("+R$ 150 mil", "Capital no caixa", cashReward = 150_000L),
-            vipReward = com.stradale.game.model.CarPassReward("Caixa Épica", "Carro Raro ou Épico", mysteryCrateTier = "EPIC")
-        ),
-        com.stradale.game.model.CarPassTier(
-            level = 5,
-            requiredXp = 1_600,
-            freeReward = com.stradale.game.model.CarPassReward("3× Super Lucro", "Lucro 1,5×", superLucroReward = 3),
-            vipReward = com.stradale.game.model.CarPassReward("Skyline GT-R R34", "Carro exclusivo no pátio", carModelId = "nissan_skyline_r34")
-        ),
-        com.stradale.game.model.CarPassTier(
-            level = 6,
-            requiredXp = 2_100,
-            freeReward = com.stradale.game.model.CarPassReward("+600 Pistões", "Bônus de temporada", pistonsReward = 600),
-            vipReward = com.stradale.game.model.CarPassReward("+1.500 Pistões", "Baú VIP", pistonsReward = 1_500)
-        ),
-        com.stradale.game.model.CarPassTier(
-            level = 7,
-            requiredXp = 2_700,
-            freeReward = com.stradale.game.model.CarPassReward("5× Voltar + 3× IPVA", "Kit Vendedor", undoReward = 5, ipvaReward = 3),
-            vipReward = com.stradale.game.model.CarPassReward("10× IPVA + 10× Lucro", "Combo Magnata", ipvaReward = 10, superLucroReward = 10)
-        ),
-        com.stradale.game.model.CarPassTier(
-            level = 8,
-            requiredXp = 3_400,
-            freeReward = com.stradale.game.model.CarPassReward("Caixa Misteriosa", "Incomum ou Raro", mysteryCrateTier = "RARE"),
-            vipReward = com.stradale.game.model.CarPassReward("+R$ 1,5 mi", "Mega bônus caixa", cashReward = 1_500_000L)
-        ),
-        com.stradale.game.model.CarPassTier(
-            level = 9,
-            requiredXp = 4_200,
-            freeReward = com.stradale.game.model.CarPassReward("+R$ 500 mil", "Capital avançado", cashReward = 500_000L),
-            vipReward = com.stradale.game.model.CarPassReward("Caixa Lendária", "Épico ou Lendário", mysteryCrateTier = "LEGENDARY")
-        ),
-        com.stradale.game.model.CarPassTier(
-            level = 10,
-            requiredXp = 5_000,
-            freeReward = com.stradale.game.model.CarPassReward("Porsche 911 GT3", "Recompensa final grátis!", carModelId = "porsche_911_gt3"),
-            vipReward = com.stradale.game.model.CarPassReward("Ferrari Purosangue", "+3.000 Pistões VIP!", carModelId = "ferrari_purosangue", pistonsReward = 3_000)
+            level = lvl,
+            requiredXp = reqXp,
+            freeReward = freeReward,
+            vipReward = vipReward
         )
-    )
+    }
 
     fun calculatePassXp(state: GameState): Int {
         val salesXp = state.totalSales * 100

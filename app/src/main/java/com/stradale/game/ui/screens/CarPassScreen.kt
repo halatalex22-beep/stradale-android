@@ -183,7 +183,7 @@ fun LojaCarPassTab(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "RECOMPENSA NÍVEL 10",
+                                    text = "RECOMPENSA NÍVEL 50",
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Black,
                                     color = Color(0xFFB45309)
@@ -195,7 +195,7 @@ fun LojaCarPassTab(
                                     color = StradaleColors.TextPrimary
                                 )
                                 Text(
-                                    text = "Grátis: Porsche 911 GT3\nVIP: Purosangue + 3.000 Pistões",
+                                    text = "Grátis Nv 50: Porsche 911 GT3\nVIP Nv 50: Purosangue + 2.500 Pistões",
                                     fontSize = 10.sp,
                                     color = StradaleColors.TextSecondary,
                                     lineHeight = 13.sp
