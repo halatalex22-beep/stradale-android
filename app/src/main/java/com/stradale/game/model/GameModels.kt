@@ -49,7 +49,8 @@ data class OwnedCar(
     val currentValuation: Long,
     val inCollection: Boolean = false,
     val acquiredAtMillis: Long = 0L,
-    val appliedUpgrades: List<String> = emptyList()
+    val appliedUpgrades: List<String> = emptyList(),
+    val conditionPercent: Int = 100
 )
 
 @Serializable
@@ -146,7 +147,59 @@ data class GameState(
     val hasCarPass: Boolean = false,
     val ownedBusinesses: Map<String, Int> = emptyMap(),
     val claimedFreePassTiers: List<Int> = emptyList(),
-    val claimedVipPassTiers: List<Int> = emptyList()
+    val claimedVipPassTiers: List<Int> = emptyList(),
+    val soundEnabled: Boolean = true,
+    val bonusPassXp: Int = 0,
+    val pendingHoldingCash: Long = 0L,
+    val financingApprovalsCount: Int = 0,
+    val tuningCount: Int = 0,
+    val chatSalesCount: Int = 0,
+    val auctionWinsCount: Int = 0,
+    val claimedDailyMissionIds: List<String> = emptyList(),
+    val dailyMissionDayKey: String = ""
+)
+
+data class MarketEvent(
+    val id: String,
+    val badge: String,
+    val title: String,
+    val description: String,
+    val closingBonusPercent: Int = 0,
+    val profitBonusPercent: Int = 0,
+    val boostedBodyType: BodyType? = null,
+    val accentHex: Long = 0xFF047857
+)
+
+data class FlashDealOffer(
+    val id: String,
+    val model: CarModel,
+    val dealPrice: Long,
+    val discountPercent: Int,
+    val conditionPercent: Int, // 100 = impecável, < 100 = repasse/avariado
+    val tagLabel: String,
+    val expiresAtMillis: Long
+)
+
+data class DailyMission(
+    val id: String,
+    val title: String,
+    val description: String,
+    val currentProgress: Int,
+    val targetProgress: Int,
+    val passXpReward: Int,
+    val pistonsReward: Int,
+    val isClaimed: Boolean
+)
+
+data class DealershipTier(
+    val tierNumber: Int,
+    val title: String,
+    val subtitle: String,
+    val minSales: Int,
+    val nextTierSales: Int?,
+    val gradientTopHex: Long,
+    val gradientBottomHex: Long,
+    val accentHex: Long
 )
 
 data class CarPassReward(

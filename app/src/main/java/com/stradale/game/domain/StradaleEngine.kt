@@ -686,7 +686,278 @@ object StradaleEngine {
         val salesXp = state.totalSales * 100
         val raceXp = state.showraceWins * 150
         val bizXp = state.ownedBusinesses.values.sum() * 80
-        return salesXp + raceXp + bizXp
+        return salesXp + raceXp + bizXp + state.bonusPassXp
+    }
+
+    // --- Eventos Dinâmicos do Mercado (rotacionam a cada 5 min) ---
+
+    private val marketEventsPool = listOf(
+        com.stradale.game.model.MarketEvent(
+            id = "evt_suv_boom",
+            badge = "MERCADO EM ALTA",
+            title = "Febre de SUVs & Premium",
+            description = "SUVs valorizam +15% nas vendas agora!",
+            closingBonusPercent = 6,
+            profitBonusPercent = 15,
+            boostedBodyType = BodyType.SUV,
+            accentHex = 0xFF047857
+        ),
+        com.stradale.game.model.MarketEvent(
+            id = "evt_influencer",
+            badge = "VIRAL NAS REDES",
+            title = "Influenciador visitou sua loja!",
+            description = "Fila no pátio: +14% chance de fechar qualquer venda!",
+            closingBonusPercent = 14,
+            profitBonusPercent = 5,
+            accentHex = 0xFFD97706
+        ),
+        com.stradale.game.model.MarketEvent(
+            id = "evt_sports_week",
+            badge = "SEMANA DO ESPORTIVO",
+            title = "Demanda recorde por Esportivos",
+            description = "Esportivos e Superesportivos rendem +18% de lucro extra!",
+            closingBonusPercent = 8,
+            profitBonusPercent = 18,
+            boostedBodyType = BodyType.ESPORTIVO,
+            accentHex = 0xFFDC2626
+        ),
+        com.stradale.game.model.MarketEvent(
+            id = "evt_credit_fair",
+            badge = "FEIRÃO DE CRÉDITO",
+            title = "Juros em queda nos bancos",
+            description = "Mais clientes comprando: +10% fechamento e +8% lucro!",
+            closingBonusPercent = 10,
+            profitBonusPercent = 8,
+            accentHex = 0xFF1D4ED8
+        ),
+        com.stradale.game.model.MarketEvent(
+            id = "evt_used_boom",
+            badge = "AQUECIMENTO FIPE",
+            title = "Seminovos supervalorizados",
+            description = "Tabela FIPE subiu: +10% lucro em todas as vendas!",
+            closingBonusPercent = 5,
+            profitBonusPercent = 10,
+            accentHex = 0xFF7C3AED
+        )
+    )
+
+    fun activeMarketEvent(nowMillis: Long = System.currentTimeMillis()): com.stradale.game.model.MarketEvent {
+        val slot = ((nowMillis / (5 * 60_000L)) % marketEventsPool.size).toInt().coerceAtLeast(0)
+        return marketEventsPool[slot]
+    }
+
+    // --- Oportunidades Relâmpago & Carros de Repasse (rotacionam a cada 3 min) ---
+
+    fun generateFlashDeals(nowMillis: Long, playerLevel: Int): List<com.stradale.game.model.FlashDealOffer> {
+        val windowMs = 3 * 60_000L
+        val slot = nowMillis / windowMs
+        val expiresAt = (slot + 1) * windowMs
+        val eligible = CarCatalog.cars.filter { it.minLevel <= (playerLevel + 1).coerceAtMost(7) }
+            .ifEmpty { CarCatalog.cars }
+        val rng = Random(slot * 31_337L + playerLevel)
+        val picked = eligible.shuffled(rng).take(3)
+        return picked.mapIndexed { idx, model ->
+            if (idx == 0) {
+                // Repasse / Precisa de Estética (grande desconto!)
+                val discount = 35 + rng.nextInt(8) // 35..42%
+                val price = (((model.basePrice * (100 - discount) / 100.0) / 500.0).roundToLong() * 500L).coerceAtLeast(10_000L)
+                com.stradale.game.model.FlashDealOffer(
+                    id = "flash-$slot-${model.id}",
+                    model = model,
+                    dealPrice = price,
+                    discountPercent = discount,
+                    conditionPercent = 60 + rng.nextInt(14),
+                    tagLabel = "REPASSE · -$discount% FIPE",
+                    expiresAtMillis = expiresAt
+                )
+            } else {
+                val discount = 18 + rng.nextInt(11) // 18..28%
+                val price = (((model.basePrice * (100 - discount) / 100.0) / 500.0).roundToLong() * 500L).coerceAtLeast(12_000L)
+                com.stradale.game.model.FlashDealOffer(
+                    id = "flash-$slot-${model.id}",
+                    model = model,
+                    dealPrice = price,
+                    discountPercent = discount,
+                    conditionPercent = 100,
+                    tagLabel = "RELÂMPAGO · -$discount% FIPE",
+                    expiresAtMillis = expiresAt
+                )
+            }
+        }
+    }
+
+    fun buyFlashDeal(state: GameState, deal: com.stradale.game.model.FlashDealOffer): GameState? {
+        if (state.cash < deal.dealPrice) return null
+        val valuationFactor = if (deal.conditionPercent < 100) 0.82 else 1.0
+        val newCar = OwnedCar(
+            instanceId = "flash-${UUID.randomUUID()}",
+            modelId = deal.model.id,
+            purchasePrice = deal.dealPrice,
+            currentValuation = (deal.model.basePrice * valuationFactor).toLong(),
+            inCollection = false,
+            acquiredAtMillis = System.currentTimeMillis(),
+            conditionPercent = deal.conditionPercent
+        )
+        val updated = state.copy(
+            cash = state.cash - deal.dealPrice,
+            ownedCars = listOf(newCar) + state.ownedCars
+        )
+        val newPat = calculatePatrimonio(updated)
+        return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
+    }
+
+    fun buyAuctionCar(state: GameState, model: CarModel, winningBid: Long): GameState? {
+        if (state.cash < winningBid) return null
+        val newCar = OwnedCar(
+            instanceId = "auction-${UUID.randomUUID()}",
+            modelId = model.id,
+            purchasePrice = winningBid,
+            currentValuation = (model.basePrice * 1.05).toLong(),
+            inCollection = false,
+            acquiredAtMillis = System.currentTimeMillis(),
+            conditionPercent = 100
+        )
+        val updated = state.copy(
+            cash = state.cash - winningBid,
+            auctionWinsCount = state.auctionWinsCount + 1,
+            ownedCars = listOf(newCar) + state.ownedCars
+        )
+        val newPat = calculatePatrimonio(updated)
+        return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
+    }
+
+    fun restoreCarCost(car: OwnedCar, state: GameState): Long {
+        if (car.conditionPercent >= 100) return 0L
+        val model = CarCatalog.findById(car.modelId)
+        val base = model?.basePrice ?: car.currentValuation
+        val missingFraction = (100 - car.conditionPercent) / 100.0
+        val hasWorkshop = (state.ownedBusinesses["biz_oficina"] ?: 0) > 0 || (state.ownedBusinesses["biz_detailing"] ?: 0) > 0
+        val discount = if (hasWorkshop) 0.60 else 1.0 // 40% mais barato na própria oficina!
+        return (((base * missingFraction * 0.28 * discount) / 500.0).roundToLong() * 500L).coerceAtLeast(1_500L)
+    }
+
+    fun restoreCar(state: GameState, ownedCarId: String): GameState? {
+        val car = state.ownedCars.firstOrNull { it.instanceId == ownedCarId } ?: return null
+        if (car.conditionPercent >= 100) return null
+        val cost = restoreCarCost(car, state)
+        if (state.cash < cost) return null
+        val model = CarCatalog.findById(car.modelId)
+        val restoredVal = ((model?.basePrice ?: car.currentValuation) * 1.04).toLong()
+        val updatedCar = car.copy(
+            conditionPercent = 100,
+            currentValuation = maxOf(car.currentValuation, restoredVal)
+        )
+        val updated = state.copy(
+            cash = state.cash - cost,
+            ownedCars = state.ownedCars.map { if (it.instanceId == ownedCarId) updatedCar else it }
+        )
+        val newPat = calculatePatrimonio(updated)
+        return updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24))
+    }
+
+    // --- Missões Diárias (XP do Pass + Pistões) ---
+
+    fun dailyMissions(state: GameState): List<com.stradale.game.model.DailyMission> {
+        return listOf(
+            com.stradale.game.model.DailyMission(
+                id = "m_sales_3",
+                title = "Vendedor do Dia",
+                description = "Feche vendas na concessionária",
+                currentProgress = state.totalSales.coerceAtMost(3),
+                targetProgress = 3,
+                passXpReward = 250,
+                pistonsReward = 150,
+                isClaimed = "m_sales_3" in state.claimedDailyMissionIds
+            ),
+            com.stradale.game.model.DailyMission(
+                id = "m_financing_1",
+                title = "Especialista em Crédito",
+                description = "Aprove 1 financiamento na Mesa do Banco",
+                currentProgress = state.financingApprovalsCount.coerceAtMost(1),
+                targetProgress = 1,
+                passXpReward = 300,
+                pistonsReward = 200,
+                isClaimed = "m_financing_1" in state.claimedDailyMissionIds
+            ),
+            com.stradale.game.model.DailyMission(
+                id = "m_showrace_1",
+                title = "Piloto de Pista",
+                description = "Vença 1 corrida no Showrace",
+                currentProgress = state.showraceWins.coerceAtMost(1),
+                targetProgress = 1,
+                passXpReward = 350,
+                pistonsReward = 250,
+                isClaimed = "m_showrace_1" in state.claimedDailyMissionIds
+            ),
+            com.stradale.game.model.DailyMission(
+                id = "m_auction_1",
+                title = "Caçador de Leilão",
+                description = "Arremate 1 carro no Leilão Ao Vivo",
+                currentProgress = state.auctionWinsCount.coerceAtMost(1),
+                targetProgress = 1,
+                passXpReward = 400,
+                pistonsReward = 300,
+                isClaimed = "m_auction_1" in state.claimedDailyMissionIds
+            )
+        )
+    }
+
+    fun claimDailyMission(state: GameState, missionId: String): GameState? {
+        val mission = dailyMissions(state).firstOrNull { it.id == missionId } ?: return null
+        if (mission.isClaimed || mission.currentProgress < mission.targetProgress) return null
+        return state.copy(
+            bonusPassXp = state.bonusPassXp + mission.passXpReward,
+            pistons = state.pistons + mission.pistonsReward,
+            claimedDailyMissionIds = state.claimedDailyMissionIds + missionId
+        )
+    }
+
+    // --- Evolução Visual da Concessionária ---
+
+    fun dealershipTier(state: GameState): com.stradale.game.model.DealershipTier {
+        val sales = state.totalSales
+        return when {
+            sales >= 40 -> com.stradale.game.model.DealershipTier(
+                tierNumber = 4,
+                title = "Império Automotivo de Luxo",
+                subtitle = "Mega Concessionária · Nível Máximo",
+                minSales = 40,
+                nextTierSales = null,
+                gradientTopHex = 0xFF1A1205,
+                gradientBottomHex = 0xFF03261E,
+                accentHex = 0xFFFACC15
+            )
+            sales >= 20 -> com.stradale.game.model.DealershipTier(
+                tierNumber = 3,
+                title = "Showroom Premium",
+                subtitle = "Pátio Climatizado & Lounge VIP",
+                minSales = 20,
+                nextTierSales = 40,
+                gradientTopHex = 0xFF03261E,
+                gradientBottomHex = 0xFF0F766E,
+                accentHex = 0xFFB8F724
+            )
+            sales >= 8 -> com.stradale.game.model.DealershipTier(
+                tierNumber = 2,
+                title = "Loja Multimarcas",
+                subtitle = "Fachada Iluminada & Estoque Amplo",
+                minSales = 8,
+                nextTierSales = 20,
+                gradientTopHex = 0xFF064E3B,
+                gradientBottomHex = 0xFF047857,
+                accentHex = 0xFF6EE7B7
+            )
+            else -> com.stradale.game.model.DealershipTier(
+                tierNumber = 1,
+                title = "Garagem de Bairro",
+                subtitle = "Início da sua jornada automotiva",
+                minSales = 0,
+                nextTierSales = 8,
+                gradientTopHex = 0xFF1E293B,
+                gradientBottomHex = 0xFF0F172A,
+                accentHex = 0xFF94A3B8
+            )
+        }
     }
 
     fun calculatePassLevel(xp: Int): Int {

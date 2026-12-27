@@ -208,6 +208,8 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                         onDismissSaleResult = viewModel::dismissSaleResult,
                         onJumpToMarket = viewModel::jumpToMarketForModel,
                         onSaveOrderToChat = viewModel::saveCustomerOrderToChat,
+                        onCollectHoldingCash = viewModel::collectHoldingCash,
+                        onFinancingApproved = viewModel::recordFinancingApproved,
                         onSubmitProposal = viewModel::submitProposal
                     )
 
@@ -216,6 +218,9 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                         searchQuery = uiState.marketSearchQuery,
                         onSearchQueryChange = viewModel::updateMarketSearchQuery,
                         onBuyCar = viewModel::buyCar,
+                        onBuyFlashDeal = viewModel::buyFlashDeal,
+                        onWinAuction = viewModel::winAuctionCar,
+                        onRestoreCar = viewModel::restoreCar,
                         onQuickSellCar = viewModel::quickSellCar,
                         onToggleCollection = viewModel::toggleCollection
                     )
@@ -227,6 +232,8 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                         onCompleteRealMoneyPurchase = viewModel::completeRealMoneyPurchase,
                         onActivateCarPass = viewModel::activateCarPass,
                         onClaimCarPassReward = viewModel::claimCarPassReward,
+                        onClaimDailyMission = viewModel::claimDailyMission,
+                        onCollectHoldingCash = viewModel::collectHoldingCash,
                         onBuyOrUpgradeBusiness = viewModel::buyOrUpgradeBusiness,
                         onTuneCar = viewModel::tuneCar,
                         onCompleteShowrace = viewModel::recordShowraceResult,
@@ -249,6 +256,7 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                         hasDownloadedApk = uiState.downloadedApkPath != null,
                         onUpdateStoreName = viewModel::updateStoreName,
                         onToggleHaptics = viewModel::toggleHaptics,
+                        onToggleSound = viewModel::toggleSound,
                         onReplayOnboarding = viewModel::replayOnboarding,
                         onRedeemCode = viewModel::redeemCode,
                         onCheckUpdate = viewModel::checkForAppUpdate,

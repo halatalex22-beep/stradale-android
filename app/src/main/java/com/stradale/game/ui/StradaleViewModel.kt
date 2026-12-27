@@ -122,6 +122,7 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
     init {
         viewModelScope.launch {
             val loaded = repository.gameStateFlow.first()
+            com.stradale.game.util.SoundFxManager.enabled = loaded.soundEnabled
             val firstCustomer = StradaleEngine.generateCustomer(loaded)
             _uiState.update {
                 it.copy(
@@ -132,18 +133,22 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
             }
         }
 
-        // Periodic passive income & gentle market fluctuation every 45 seconds
+        // Periodic passive holding revenue accumulator & gentle market fluctuation every 45 seconds
         viewModelScope.launch {
             while (isActive) {
                 delay(45_000L)
                 val current = _uiState.value.gameState
                 if (!_uiState.value.isLoading) {
-                    val (withIncome, earned) = StradaleEngine.collectPassiveIncome(current)
-                    val fluctuated = StradaleEngine.fluctuateMarketPrices(withIncome)
-                    persistAndUpdate(fluctuated)
-                    if (earned > 0L) {
-                        showFeedback("Sua equipe gerou +${CurrencyFormatter.formatCompactBrl(earned)} em vendas!", true)
+                    val empIncome = StradaleEngine.employeePassiveIncomePerMinute(current)
+                    val bizIncome = StradaleEngine.totalBusinessNetPerCycle(current)
+                    val earned = empIncome + bizIncome
+                    val withPending = if (earned > 0L) {
+                        current.copy(pendingHoldingCash = current.pendingHoldingCash + earned)
+                    } else {
+                        current
                     }
+                    val fluctuated = StradaleEngine.fluctuateMarketPrices(withPending)
+                    persistAndUpdate(fluctuated)
                 }
             }
         }
@@ -242,6 +247,7 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         val applySuperLucro = useSuperLucro && currentGame.superLucroCount > 0
         val carName = CarCatalog.findById(car.modelId)?.name ?: offer.requestedModelName
 
+        val marketEvent = StradaleEngine.activeMarketEvent()
         val outcome = StradaleEngine.evaluateProposal(
             state = currentGame,
             offer = offer,
@@ -249,13 +255,14 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
             askingPrice = askingPrice,
             useIpva = useIpva,
             useSuperLucro = useSuperLucro,
-            extraChanceBonus = extraChanceBonus,
+            extraChanceBonus = extraChanceBonus + marketEvent.closingBonusPercent,
             reduceDefaultRisk = reduceDefaultRisk,
             acceptTradeIn = acceptTradeIn
         )
 
         when (outcome) {
             is ProposalOutcome.Accepted -> {
+                com.stradale.game.util.SoundFxManager.playCashRegister()
                 val nextCustomer = StradaleEngine.generateCustomer(outcome.updatedState)
                 persistAndUpdate(outcome.updatedState)
                 _uiState.update {
@@ -525,6 +532,7 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         }
         val updated = StradaleEngine.applyTuningUpgrade(current, ownedCarId, upgrade) ?: return
         persistAndUpdate(updated)
+        com.stradale.game.util.SoundFxManager.playEngineRev()
         showFeedback("${upgrade.title} instalado! Carro valorizado e mais potente!", true)
     }
 
@@ -533,6 +541,7 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         val updated = StradaleEngine.completeShowrace(current, event, won)
         persistAndUpdate(updated)
         if (won) {
+            com.stradale.game.util.SoundFxManager.playRewardFanfare()
             showFeedback(
                 "Vitória no ${event.title}! +${CurrencyFormatter.formatCompactBrl(event.cashReward)} e +${event.pistonsReward} Pistões!",
                 true
@@ -612,7 +621,115 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         }
         val tier = StradaleEngine.carPassTiers.firstOrNull { it.level == tierNumber }
         val rewardTitle = if (isVip) tier?.vipReward?.title else tier?.freeReward?.title
+        com.stradale.game.util.SoundFxManager.playRewardFanfare()
         showFeedback("Pass Nível $tierNumber resgatado: ${rewardTitle ?: "Recompensa"}!", true)
+    }
+
+    fun toggleSound(enabled: Boolean) {
+        com.stradale.game.util.SoundFxManager.enabled = enabled
+        val updated = _uiState.value.gameState.copy(soundEnabled = enabled)
+        persistAndUpdate(updated)
+        if (enabled) com.stradale.game.util.SoundFxManager.playChatPing()
+    }
+
+    fun collectHoldingCash() {
+        val current = _uiState.value.gameState
+        val pending = current.pendingHoldingCash
+        if (pending <= 0L) return
+        val updated = current.copy(
+            cash = current.cash + pending,
+            pendingHoldingCash = 0L
+        )
+        val newPat = StradaleEngine.calculatePatrimonio(updated)
+        persistAndUpdate(updated.copy(patrimonioHistory = (updated.patrimonioHistory + newPat).takeLast(24)))
+        com.stradale.game.util.SoundFxManager.playCashRegister()
+        showFeedback("Faturamento coletado: +${CurrencyFormatter.formatCompactBrl(pending)} no caixa!", true)
+    }
+
+    fun buyFlashDeal(deal: com.stradale.game.model.FlashDealOffer) {
+        val current = _uiState.value.gameState
+        val updated = StradaleEngine.buyFlashDeal(current, deal)
+        if (updated == null) {
+            showFeedback("Caixa insuficiente (${CurrencyFormatter.formatCompactBrl(deal.dealPrice)} necessários).", false)
+            return
+        }
+        persistAndUpdate(updated)
+        com.stradale.game.util.SoundFxManager.playCashRegister()
+        val units = updated.ownedCars.count { !it.inCollection && it.modelId == deal.model.id }
+        _uiState.update {
+            it.copy(
+                purchaseResultOverlay = PurchaseResultOverlay(
+                    carModelId = deal.model.id,
+                    carName = deal.model.name,
+                    year = deal.model.year,
+                    horsepower = deal.model.horsepower,
+                    bodyType = deal.model.bodyType,
+                    rarity = deal.model.rarity,
+                    purchasePrice = deal.dealPrice,
+                    unitsInStore = units,
+                    newCash = updated.cash,
+                    newPatrimonio = StradaleEngine.calculatePatrimonio(updated)
+                )
+            )
+        }
+    }
+
+    fun winAuctionCar(model: CarModel, winningBid: Long) {
+        val current = _uiState.value.gameState
+        val updated = StradaleEngine.buyAuctionCar(current, model, winningBid)
+        if (updated == null) {
+            showFeedback("Caixa insuficiente para retirar o carro do leilão.", false)
+            return
+        }
+        persistAndUpdate(updated)
+        com.stradale.game.util.SoundFxManager.playRewardFanfare()
+        val units = updated.ownedCars.count { !it.inCollection && it.modelId == model.id }
+        _uiState.update {
+            it.copy(
+                purchaseResultOverlay = PurchaseResultOverlay(
+                    carModelId = model.id,
+                    carName = model.name,
+                    year = model.year,
+                    horsepower = model.horsepower,
+                    bodyType = model.bodyType,
+                    rarity = model.rarity,
+                    purchasePrice = winningBid,
+                    unitsInStore = units,
+                    newCash = updated.cash,
+                    newPatrimonio = StradaleEngine.calculatePatrimonio(updated)
+                )
+            )
+        }
+        showFeedback("Arrematado no Leilão! ${model.name} por ${CurrencyFormatter.formatCompactBrl(winningBid)}!", true)
+    }
+
+    fun restoreCar(ownedCarId: String) {
+        val current = _uiState.value.gameState
+        val updated = StradaleEngine.restoreCar(current, ownedCarId)
+        if (updated == null) {
+            showFeedback("Caixa insuficiente para restaurar este carro na oficina.", false)
+            return
+        }
+        persistAndUpdate(updated)
+        com.stradale.game.util.SoundFxManager.playEngineRev()
+        showFeedback("Carro restaurado para 100% na oficina! Valorização aumentada!", true)
+    }
+
+    fun claimDailyMission(missionId: String) {
+        val current = _uiState.value.gameState
+        val mission = StradaleEngine.dailyMissions(current).firstOrNull { it.id == missionId }
+        val updated = StradaleEngine.claimDailyMission(current, missionId) ?: return
+        persistAndUpdate(updated)
+        com.stradale.game.util.SoundFxManager.playRewardFanfare()
+        if (mission != null) {
+            showFeedback("Missão concluída: +${mission.passXpReward} XP no Pass e +${mission.pistonsReward} Pistões!", true)
+        }
+    }
+
+    fun recordFinancingApproved() {
+        val current = _uiState.value.gameState
+        val updated = current.copy(financingApprovalsCount = current.financingApprovalsCount + 1)
+        persistAndUpdate(updated)
     }
 
     fun buyOrUpgradeBusiness(businessId: String) {

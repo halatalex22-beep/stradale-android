@@ -91,6 +91,8 @@ fun LojaScreen(
     onCompleteRealMoneyPurchase: (RealMoneyProduct, String) -> Unit,
     onActivateCarPass: (payWithPistons: Boolean) -> Unit,
     onClaimCarPassReward: (tierNumber: Int, isVip: Boolean) -> Unit,
+    onClaimDailyMission: (String) -> Unit,
+    onCollectHoldingCash: () -> Unit,
     onBuyOrUpgradeBusiness: (String) -> Unit,
     onTuneCar: (ownedCarId: String, upgrade: TuningUpgrade) -> Unit,
     onCompleteShowrace: (event: ShowraceEvent, won: Boolean) -> Unit,
@@ -169,7 +171,9 @@ fun LojaScreen(
                 passivePerMin = passivePerMin,
                 employeeBonus = employeeBonus,
                 growthPct = growthPct,
-                onRenameClick = { showRenameDialog = true }
+                onRenameClick = { showRenameDialog = true },
+                onClaimDailyMission = onClaimDailyMission,
+                onCollectHoldingCash = onCollectHoldingCash
             )
             1 -> LojaCarPassTab(
                 gameState = gameState,
@@ -244,15 +248,186 @@ private fun LojaOverviewTab(
     passivePerMin: Long,
     employeeBonus: Int,
     growthPct: Int,
-    onRenameClick: () -> Unit
+    onRenameClick: () -> Unit,
+    onClaimDailyMission: (String) -> Unit,
+    onCollectHoldingCash: () -> Unit
 ) {
     var selectedSaleReceipt by remember { mutableStateOf<SaleRecord?>(null) }
+    val dealershipTier = StradaleEngine.dealershipTier(gameState)
+    val missions = StradaleEngine.dailyMissions(gameState)
+    val showcaseCars = remember(gameState.ownedCars) {
+        gameState.ownedCars
+            .sortedByDescending { it.currentValuation }
+            .distinctBy { it.modelId }
+            .take(3)
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Holding Revenue Ready to Collect Banner
+        if (gameState.pendingHoldingCash > 0L) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable(onClick = onCollectHoldingCash),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF064E3B), Color(0xFF047857))))
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.shop_3d_cash_case),
+                            contentDescription = "Faturamento",
+                            modifier = Modifier.size(44.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("FATURAMENTO PRONTO · HOLDING", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = StradaleColors.LimeNeon)
+                            Text(
+                                text = "+${CurrencyFormatter.formatCompactBrl(gameState.pendingHoldingCash)} acumulados",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = StradaleColors.LimeNeon
+                        ) {
+                            Text(
+                                text = "Coletar",
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Black,
+                                color = StradaleColors.DeepEmerald
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Evolução Visual da Concessionária & Vitrine em Destaque
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(dealershipTier.gradientTopHex), Color(dealershipTier.gradientBottomHex))
+                            )
+                        )
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = Color(dealershipTier.accentHex).copy(alpha = 0.2f),
+                                border = BorderStroke(1.dp, Color(dealershipTier.accentHex).copy(alpha = 0.6f))
+                            ) {
+                                Text(
+                                    text = "SEDE NÍVEL ${dealershipTier.tierNumber}/4 · ${dealershipTier.title.uppercase()}",
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(dealershipTier.accentHex)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(5.dp))
+                            Text(
+                                text = dealershipTier.subtitle,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White.copy(alpha = 0.85f)
+                            )
+                        }
+                        if (dealershipTier.nextTierSales != null) {
+                            Text(
+                                text = "${gameState.totalSales}/${dealershipTier.nextTierSales} vendas",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(dealershipTier.accentHex)
+                            )
+                        }
+                    }
+
+                    if (showcaseCars.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "VITRINE DA CONCESSIONÁRIA",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
+                            color = Color.White.copy(alpha = 0.65f)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            showcaseCars.forEach { car ->
+                                val model = CarCatalog.findById(car.modelId)
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color.White
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        CarIllustration(
+                                            modelId = car.modelId,
+                                            bodyType = model?.bodyType ?: BodyType.ESPORTIVO,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(44.dp)
+                                        )
+                                        Text(
+                                            text = model?.name ?: "Carro",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = StradaleColors.TextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = CurrencyFormatter.formatCompactBrl(car.currentValuation),
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = StradaleColors.RacingGreen
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Hero Patrimônio & Dealership Growth Card
         item {
             Card(
@@ -394,6 +569,125 @@ private fun LojaOverviewTab(
                     subValue = if (passivePerMin > 0L) "${CurrencyFormatter.formatCompactBrl(passivePerMin)}/m" else "Sem renda/m",
                     valueColor = StradaleColors.RacingGreen
                 )
+            }
+        }
+
+        // Missões Diárias (XP do Pass + Pistões)
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFFFEF3C7),
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(19.dp))
+                    }
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text("Missões & Metas de XP", style = MaterialTheme.typography.titleLarge, color = StradaleColors.TextPrimary)
+                    Text("Complete objetivos para subir o Car Pass e ganhar Pistões", fontSize = 11.5.sp, color = StradaleColors.TextSecondary)
+                }
+            }
+        }
+
+        items(missions, key = { it.id }) { mission ->
+            val ready = !mission.isClaimed && mission.currentProgress >= mission.targetProgress
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(
+                    width = if (ready) 1.5.dp else 1.dp,
+                    color = if (ready) StradaleColors.AcceptGreen else StradaleColors.Divider
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (ready) 3.dp else 1.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(13.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = mission.title,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.5.sp,
+                                color = StradaleColors.TextPrimary
+                            )
+                            Text(
+                                text = "${mission.currentProgress}/${mission.targetProgress}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                color = if (ready || mission.isClaimed) StradaleColors.AcceptGreen else StradaleColors.RacingGreen
+                            )
+                        }
+                        Text(
+                            text = mission.description,
+                            fontSize = 11.sp,
+                            color = StradaleColors.TextSecondary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "+${mission.passXpReward} XP Pass · +${mission.pistonsReward} Pistões",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFB45309)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    when {
+                        mission.isClaimed -> {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFDCFCE7)
+                            ) {
+                                Text(
+                                    text = "Feito ✓",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = StradaleColors.AcceptGreen
+                                )
+                            }
+                        }
+                        ready -> {
+                            Button(
+                                onClick = { onClaimDailyMission(mission.id) },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = StradaleColors.AcceptGreen,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text("Resgatar", fontWeight = FontWeight.Black, fontSize = 11.5.sp)
+                            }
+                        }
+                        else -> {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFF1F5F9)
+                            ) {
+                                Text(
+                                    text = "${((mission.currentProgress * 100) / mission.targetProgress.coerceAtLeast(1))}%",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = StradaleColors.TextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 

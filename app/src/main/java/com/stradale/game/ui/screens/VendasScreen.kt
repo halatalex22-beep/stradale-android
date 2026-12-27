@@ -115,9 +115,14 @@ fun VendasScreen(
     onDismissSaleResult: () -> Unit,
     onJumpToMarket: (String) -> Unit,
     onSaveOrderToChat: (CustomerOffer) -> Unit,
+    onCollectHoldingCash: () -> Unit,
+    onFinancingApproved: () -> Unit,
     onSubmitProposal: (CustomerOffer, OwnedCar, Long, Boolean, Boolean, Int, Boolean, Boolean) -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
+    val marketEvent = remember(gameState.totalSales, System.currentTimeMillis() / (5 * 60_000L)) {
+        StradaleEngine.activeMarketEvent()
+    }
 
     Column(
         modifier = Modifier
@@ -134,6 +139,70 @@ fun VendasScreen(
             totalSales = gameState.totalSales,
             onClick = onOpenTrophyRoad
         )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Live Market Event Ticker + Holding Revenue Collector
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp),
+                color = Color(marketEvent.accentHex).copy(alpha = 0.11f),
+                border = BorderStroke(1.dp, Color(marketEvent.accentHex).copy(alpha = 0.35f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color(marketEvent.accentHex)
+                    ) {
+                        Text(
+                            text = marketEvent.badge,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = marketEvent.title,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = StradaleColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (gameState.pendingHoldingCash > 0L) {
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onCollectHoldingCash),
+                    shape = RoundedCornerShape(12.dp),
+                    color = StradaleColors.DeepEmerald,
+                    border = BorderStroke(1.5.dp, StradaleColors.LimeNeon),
+                    shadowElevation = 2.dp
+                ) {
+                    Text(
+                        text = "Coletar +${CurrencyFormatter.formatCompactBrl(gameState.pendingHoldingCash)}",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Black,
+                        color = StradaleColors.LimeNeon,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -228,6 +297,7 @@ fun VendasScreen(
             onDismiss = onCloseNegotiation,
             onJumpToMarket = onJumpToMarket,
             onSaveOrderToChat = onSaveOrderToChat,
+            onFinancingApproved = onFinancingApproved,
             onSubmitProposal = onSubmitProposal
         )
     }
@@ -812,6 +882,7 @@ private fun NegotiationDialog(
     onDismiss: () -> Unit,
     onJumpToMarket: (String) -> Unit,
     onSaveOrderToChat: (CustomerOffer) -> Unit,
+    onFinancingApproved: () -> Unit,
     onSubmitProposal: (CustomerOffer, OwnedCar, Long, Boolean, Boolean, Int, Boolean, Boolean) -> Unit
 ) {
     val matchingCars = remember(gameState.ownedCars, customer.requestedModelId) {
@@ -1036,6 +1107,7 @@ private fun NegotiationDialog(
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable(enabled = !testDriveDone && !isRunningTestDrive) {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    com.stradale.game.util.SoundFxManager.playEngineRev()
                                     isRunningTestDrive = true
                                     scope.launch {
                                         delay(850L)
@@ -1460,6 +1532,8 @@ private fun NegotiationDialog(
             gameState = gameState,
             onDismiss = { showBankDesk = false },
             onApproved = { approval ->
+                com.stradale.game.util.SoundFxManager.playBankStamp()
+                onFinancingApproved()
                 bankApproval = approval
                 showBankDesk = false
             }

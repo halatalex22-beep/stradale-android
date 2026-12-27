@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -85,6 +86,7 @@ fun ConfigScreen(
     hasDownloadedApk: Boolean,
     onUpdateStoreName: (String) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
+    onToggleSound: (Boolean) -> Unit,
     onReplayOnboarding: () -> Unit,
     onRedeemCode: (String) -> Unit,
     onCheckUpdate: () -> Unit,
@@ -490,6 +492,27 @@ fun ConfigScreen(
                 border = BorderStroke(1.dp, Color(0xFFE4EAE7))
             ) {
                 Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsIconBadge(Icons.Rounded.VolumeUp, StradaleColors.RacingGreen)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Efeitos Sonoros", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = StradaleColors.TextPrimary)
+                            Text("Sons de venda, motor, leilão, banco e chat", fontSize = 11.5.sp, color = StradaleColors.TextSecondary)
+                        }
+                        Switch(
+                            checked = gameState.soundEnabled,
+                            onCheckedChange = onToggleSound,
+                            colors = SwitchDefaults.colors(checkedTrackColor = StradaleColors.RacingGreen)
+                        )
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = StradaleColors.Divider)
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
