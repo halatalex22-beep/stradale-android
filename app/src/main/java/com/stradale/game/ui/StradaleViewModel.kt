@@ -54,6 +54,7 @@ data class StradaleUiState(
     val isDownloadingUpdate: Boolean = false,
     val downloadProgress: Float = 0f,
     val downloadedApkPath: String? = null,
+    val showAutoUpdateDialog: Boolean = false,
     val feedbackBanner: FeedbackBanner? = null
 )
 
@@ -130,6 +131,17 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
                     gameState = loaded,
                     currentCustomer = firstCustomer
                 )
+            }
+            // Silent auto-update check on app launch (like modern mobile games)
+            delay(1_200L)
+            val result = AppUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
+            if (result is UpdateCheckResult.UpdateAvailable) {
+                _uiState.update {
+                    it.copy(
+                        updateResult = result,
+                        showAutoUpdateDialog = true
+                    )
+                }
             }
         }
 
@@ -888,6 +900,10 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
             else -> "Código resgatado! +1.000 Pistões e +10× Voltar!"
         }
         showFeedback(rewardMsg, true)
+    }
+
+    fun dismissAutoUpdateDialog() {
+        _uiState.update { it.copy(showAutoUpdateDialog = false) }
     }
 
     fun checkForAppUpdate() {

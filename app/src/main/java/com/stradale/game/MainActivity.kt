@@ -309,6 +309,19 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                 onDeleteChat = viewModel::deleteChat
             )
         }
+
+        val pendingUpdate = uiState.updateResult as? com.stradale.game.util.UpdateCheckResult.UpdateAvailable
+        if (uiState.showAutoUpdateDialog && pendingUpdate != null && uiState.gameState.hasSeenOnboarding) {
+            AutoUpdateModalDialog(
+                update = pendingUpdate,
+                isDownloading = uiState.isDownloadingUpdate,
+                downloadProgress = uiState.downloadProgress,
+                hasDownloadedApk = uiState.downloadedApkPath != null,
+                onStartUpdate = { viewModel.downloadAndInstallUpdate(pendingUpdate.downloadUrl) },
+                onInstallNow = viewModel::installDownloadedApk,
+                onDismiss = viewModel::dismissAutoUpdateDialog
+            )
+        }
     }
 }
 
@@ -703,6 +716,142 @@ private fun FeedbackToast(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+@Composable
+private fun AutoUpdateModalDialog(
+    update: com.stradale.game.util.UpdateCheckResult.UpdateAvailable,
+    isDownloading: Boolean,
+    downloadProgress: Float,
+    hasDownloadedApk: Boolean,
+    onStartUpdate: () -> Unit,
+    onInstallNow: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = { if (!isDownloading) onDismiss() },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        androidx.compose.material3.Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            shape = RoundedCornerShape(24.dp),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.White),
+            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 14.dp)
+        ) {
+            Column {
+                // Dark Emerald Update Header
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF03261E), StradaleColors.RacingGreen)))
+                        .padding(18.dp)
+                ) {
+                    Column {
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = StradaleColors.LimeNeon
+                        ) {
+                            Text(
+                                text = "NOVA ATUALIZAÇÃO DISPONÍVEL",
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = StradaleColors.DeepEmerald
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Stradale v${update.latestVersion}",
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "Versão atual: v${BuildConfig.VERSION_NAME} → v${update.latestVersion}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StradaleColors.MintAccent
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Uma nova versão do Stradale já está pronta com melhorias e novidades! Seus carros, caixa, empresas e progresso ficam 100% salvos.",
+                        fontSize = 13.sp,
+                        color = StradaleColors.TextSecondary,
+                        lineHeight = 18.sp
+                    )
+
+                    if (isDownloading) {
+                        val pct = (downloadProgress * 100).toInt()
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Baixando atualização dentro do app... $pct%",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = StradaleColors.RacingGreen
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(9.dp)
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(Color(0xFFD1FAE5))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(downloadProgress.coerceAtLeast(0.04f))
+                                        .height(9.dp)
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(StradaleColors.RacingGreen)
+                                )
+                            }
+                        }
+                    } else if (hasDownloadedApk) {
+                        androidx.compose.material3.Button(
+                            onClick = onInstallNow,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = StradaleColors.DeepEmerald,
+                                contentColor = StradaleColors.LimeNeon
+                            )
+                        ) {
+                            Text("Instalar v${update.latestVersion} Agora", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                        }
+                    } else {
+                        androidx.compose.material3.Button(
+                            onClick = onStartUpdate,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = StradaleColors.RacingGreen,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Text("Atualizar para v${update.latestVersion}", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                        }
+                        androidx.compose.material3.TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Mais tarde", color = StradaleColors.TextSecondary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
         }
     }
 }
