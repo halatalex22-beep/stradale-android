@@ -207,6 +207,7 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                         onCloseNegotiation = viewModel::closeNegotiation,
                         onDismissSaleResult = viewModel::dismissSaleResult,
                         onJumpToMarket = viewModel::jumpToMarketForModel,
+                        onSaveOrderToChat = viewModel::saveCustomerOrderToChat,
                         onSubmitProposal = viewModel::submitProposal
                     )
 
@@ -293,6 +294,9 @@ fun StradaleApp(viewModel: StradaleViewModel = viewModel()) {
                 onCloseHub = viewModel::closeChatHub,
                 onSendCounterOffer = viewModel::sendChatCounterOffer,
                 onAcceptCustomerCounter = viewModel::acceptCustomerChatCounter,
+                onNotifyOrderCarArrived = viewModel::notifyOrderCarArrived,
+                onCheckOrderInterest = viewModel::checkOrderLeadInterest,
+                onJumpToMarket = viewModel::jumpToMarketFromChat,
                 onDeleteChat = viewModel::deleteChat
             )
         }

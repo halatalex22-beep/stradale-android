@@ -184,6 +184,8 @@ data class NegotiationChat(
     val mood: String = "Interessado",
     val isClosed: Boolean = false,
     val hasUnread: Boolean = true,
+    val isOrderLead: Boolean = false,
+    val createdAtMillis: Long = 0L,
     val messages: List<ChatMessage> = emptyList()
 )
 

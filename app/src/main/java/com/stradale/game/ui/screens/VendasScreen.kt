@@ -114,6 +114,7 @@ fun VendasScreen(
     onCloseNegotiation: () -> Unit,
     onDismissSaleResult: () -> Unit,
     onJumpToMarket: (String) -> Unit,
+    onSaveOrderToChat: (CustomerOffer) -> Unit,
     onSubmitProposal: (CustomerOffer, OwnedCar, Long, Boolean, Boolean, Int, Boolean, Boolean) -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
@@ -226,6 +227,7 @@ fun VendasScreen(
             gameState = gameState,
             onDismiss = onCloseNegotiation,
             onJumpToMarket = onJumpToMarket,
+            onSaveOrderToChat = onSaveOrderToChat,
             onSubmitProposal = onSubmitProposal
         )
     }
@@ -809,6 +811,7 @@ private fun NegotiationDialog(
     gameState: GameState,
     onDismiss: () -> Unit,
     onJumpToMarket: (String) -> Unit,
+    onSaveOrderToChat: (CustomerOffer) -> Unit,
     onSubmitProposal: (CustomerOffer, OwnedCar, Long, Boolean, Boolean, Int, Boolean, Boolean) -> Unit
 ) {
     val matchingCars = remember(gameState.ownedCars, customer.requestedModelId) {
@@ -919,24 +922,41 @@ private fun NegotiationDialog(
                             Text(
                                 text = "Você não tem ${customer.requestedModelName} no estoque!",
                                 style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = StradaleColors.RejectRed
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Compre este modelo no Mercado ou mova-o da sua Coleção para negociar com ${customer.name}.",
+                                text = "Você pode comprar este carro agora no Mercado ou deixar ${customer.name.substringBefore(" ")} no Chat como encomenda para avisar depois (atenção: se demorar muito, ele pode fechar em outra loja!).",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = StradaleColors.TextSecondary
                             )
                             Spacer(modifier = Modifier.height(14.dp))
                             Button(
+                                onClick = { onSaveOrderToChat(customer) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = StradaleColors.DeepEmerald,
+                                    contentColor = StradaleColors.LimeNeon
+                                )
+                            ) {
+                                Text("Deixar no Chat (Encomenda)", fontWeight = FontWeight.Black, fontSize = 13.5.sp)
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
                                 onClick = { onJumpToMarket(customer.requestedModelName) },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = StradaleColors.RacingGreen)
                             ) {
                                 Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Buscar no Mercado", fontWeight = FontWeight.Bold)
+                                Text("Buscar no Mercado agora", fontWeight = FontWeight.Bold)
                             }
                         }
                     }

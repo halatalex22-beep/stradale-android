@@ -94,6 +94,9 @@ fun ChatHubDialog(
     onCloseHub: () -> Unit,
     onSendCounterOffer: (chatId: String, offerPrice: Long, tactic: ChatTactic, useIpva: Boolean, useSuperLucro: Boolean) -> Unit,
     onAcceptCustomerCounter: (chatId: String) -> Unit,
+    onNotifyOrderCarArrived: (chatId: String) -> Unit,
+    onCheckOrderInterest: (chatId: String) -> Unit,
+    onJumpToMarket: (modelName: String) -> Unit,
     onDeleteChat: (chatId: String) -> Unit
 ) {
     val activeChat = remember(gameState.activeChats, selectedChatId) {
@@ -114,6 +117,7 @@ fun ChatHubDialog(
     ) {
         if (activeChat == null) {
             ChatListView(
+                gameState = gameState,
                 chats = gameState.activeChats,
                 onClose = onCloseHub,
                 onOpenChat = { onSelectChat(it) },
@@ -128,7 +132,10 @@ fun ChatHubDialog(
                 onSendCounterOffer = { price, tactic, ipva, superLucro ->
                     onSendCounterOffer(activeChat.id, price, tactic, ipva, superLucro)
                 },
-                onAcceptCounter = { onAcceptCustomerCounter(activeChat.id) }
+                onAcceptCounter = { onAcceptCustomerCounter(activeChat.id) },
+                onNotifyOrderCarArrived = { onNotifyOrderCarArrived(activeChat.id) },
+                onCheckOrderInterest = { onCheckOrderInterest(activeChat.id) },
+                onJumpToMarket = onJumpToMarket
             )
         }
     }
@@ -136,6 +143,7 @@ fun ChatHubDialog(
 
 @Composable
 private fun ChatListView(
+    gameState: GameState,
     chats: List<NegotiationChat>,
     onClose: () -> Unit,
     onOpenChat: (String) -> Unit,
@@ -228,16 +236,24 @@ private fun ChatListView(
             ) {
                 items(chats, key = { it.id }) { chat ->
                     val model = CarCatalog.findById(chat.carModelId)
+                    val orderCarInStock = chat.isOrderLead && !chat.isClosed &&
+                        gameState.ownedCars.any { !it.inCollection && it.modelId == chat.carModelId }
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
                             .clickable { onOpenChat(chat.id) },
                         shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (orderCarInStock) Color(0xFFECFDF5) else Color.White
+                        ),
                         border = BorderStroke(
-                            width = if (chat.hasUnread) 1.5.dp else 1.dp,
-                            color = if (chat.hasUnread) StradaleColors.MintAccent else StradaleColors.Divider
+                            width = if (orderCarInStock || chat.hasUnread) 1.5.dp else 1.dp,
+                            color = when {
+                                orderCarInStock -> StradaleColors.AcceptGreen
+                                chat.hasUnread -> StradaleColors.MintAccent
+                                else -> StradaleColors.Divider
+                            }
                         ),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
@@ -253,7 +269,7 @@ private fun ChatListView(
                                     accentColorHex = chat.customer.avatarColorHex,
                                     size = 50.dp
                                 )
-                                if (chat.hasUnread && !chat.isClosed) {
+                                if ((chat.hasUnread || orderCarInStock) && !chat.isClosed) {
                                     Box(
                                         modifier = Modifier
                                             .size(12.dp)
@@ -279,7 +295,14 @@ private fun ChatListView(
                                         GreenVerifiedBadge(size = 15.dp)
                                     }
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    MoodChip(mood = if (chat.isClosed) "Sem acordo" else chat.mood, compact = true)
+                                    val chipLabel = when {
+                                        chat.isClosed && chat.mood == "Comprou fora" -> "Comprou fora"
+                                        chat.isClosed -> "Sem acordo"
+                                        orderCarInStock -> "Carro chegou!"
+                                        chat.isOrderLead -> "Encomenda"
+                                        else -> chat.mood
+                                    }
+                                    MoodChip(mood = chipLabel, compact = true)
                                 }
                                 Text(
                                     text = "${chat.carName} · Oferta: ${CurrencyFormatter.formatCompactBrl(chat.customerCounterOffer)}",
@@ -290,9 +313,14 @@ private fun ChatListView(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = chat.messages.lastOrNull()?.text ?: "",
+                                    text = if (orderCarInStock) {
+                                        "Você já tem esse carro no pátio! Toque para avisar."
+                                    } else {
+                                        chat.messages.lastOrNull()?.text ?: ""
+                                    },
                                     fontSize = 11.5.sp,
-                                    color = StradaleColors.TextSecondary,
+                                    fontWeight = if (orderCarInStock) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (orderCarInStock) Color(0xFF047857) else StradaleColors.TextSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -324,10 +352,16 @@ private fun ChatConversationView(
     isTyping: Boolean,
     onBack: () -> Unit,
     onSendCounterOffer: (Long, ChatTactic, Boolean, Boolean) -> Unit,
-    onAcceptCounter: () -> Unit
+    onAcceptCounter: () -> Unit,
+    onNotifyOrderCarArrived: () -> Unit,
+    onCheckOrderInterest: () -> Unit,
+    onJumpToMarket: (String) -> Unit
 ) {
     val ownedCar = remember(gameState.ownedCars, chat.ownedCarId) {
         gameState.ownedCars.firstOrNull { it.instanceId == chat.ownedCarId && !it.inCollection }
+    }
+    val matchingStockCar = remember(gameState.ownedCars, chat.carModelId) {
+        gameState.ownedCars.firstOrNull { !it.inCollection && it.modelId == chat.carModelId }
     }
     val model = CarCatalog.findById(chat.carModelId)
 
@@ -556,13 +590,108 @@ private fun ChatConversationView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Negociação encerrada sem acordo.",
+                            text = if (chat.mood == "Comprou fora") {
+                                "Cliente já comprou em outra loja."
+                            } else {
+                                "Negociação encerrada sem acordo."
+                            },
                             fontWeight = FontWeight.Bold,
                             color = StradaleColors.TextSecondary,
                             fontSize = 13.sp
                         )
                         OutlinedButton(onClick = onBack, shape = RoundedCornerShape(10.dp)) {
                             Text("Voltar", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else if (chat.isOrderLead) {
+                    if (matchingStockCar != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFECFDF5),
+                                border = BorderStroke(1.dp, StradaleColors.AcceptGreen)
+                            ) {
+                                Text(
+                                    text = "Você já tem ${chat.carName} no estoque! Avise ${chat.customer.name.substringBefore(" ")} agora para ver se ainda quer fechar!",
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = StradaleColors.DeepEmerald
+                                )
+                            }
+                            Button(
+                                onClick = onNotifyOrderCarArrived,
+                                enabled = !isTyping,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = StradaleColors.AcceptGreen,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (isTyping) "Aguardando resposta..." else "Avisar que o carro chegou!",
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFFFFBEB),
+                                border = BorderStroke(1.dp, Color(0xFFD97706).copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = "Encomenda em aberto: assim que você comprar ${chat.carName} no Mercado, volte aqui para avisar o cliente!",
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF92400E)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onCheckOrderInterest,
+                                    enabled = !isTyping,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp)
+                                ) {
+                                    Text(
+                                        text = if (isTyping) "Consultando..." else "Ainda quer?",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 12.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                                Button(
+                                    onClick = { onJumpToMarket(chat.carName) },
+                                    modifier = Modifier
+                                        .weight(1.2f)
+                                        .height(44.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = StradaleColors.RacingGreen,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text("Ver no Mercado", fontWeight = FontWeight.Black, fontSize = 12.5.sp, maxLines = 1)
+                                }
+                            }
                         }
                     }
                 } else if (ownedCar == null) {

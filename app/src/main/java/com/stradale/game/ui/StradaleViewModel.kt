@@ -951,6 +951,230 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun saveCustomerOrderToChat(customer: CustomerOffer) {
+        val current = _uiState.value.gameState
+        val now = System.currentTimeMillis()
+        val firstName = customer.name.substringBefore(" ")
+        val chatId = java.util.UUID.randomUUID().toString()
+        val openingMessages = listOf(
+            com.stradale.game.model.ChatMessage(
+                id = java.util.UUID.randomUUID().toString(),
+                fromPlayer = true,
+                text = "Oi $firstName! No momento estamos sem ${customer.requestedModelName} no pátio, mas vou correr atrás de uma pra você e te aviso aqui no chat!",
+                tacticLabel = "Encomenda",
+                timestampMillis = now - 1_500L
+            ),
+            com.stradale.game.model.ChatMessage(
+                id = java.util.UUID.randomUUID().toString(),
+                fromPlayer = false,
+                text = "Fechado! Vou aguardar um tempo, mas se aparecer em outra loja antes posso acabar fechando lá. Me chama assim que conseguir!",
+                proposedPrice = customer.baseOfferPrice,
+                timestampMillis = now
+            )
+        )
+        val orderChat = com.stradale.game.model.NegotiationChat(
+            id = chatId,
+            customer = customer,
+            ownedCarId = "",
+            carModelId = customer.requestedModelId,
+            carName = customer.requestedModelName,
+            lastAskingPrice = customer.baseOfferPrice,
+            customerCounterOffer = customer.baseOfferPrice,
+            round = 1,
+            maxRounds = 4,
+            mood = "Aguardando carro",
+            isClosed = false,
+            hasUnread = false,
+            isOrderLead = true,
+            createdAtMillis = now,
+            messages = openingMessages
+        )
+        val updated = current.copy(activeChats = (listOf(orderChat) + current.activeChats).take(15))
+        persistAndUpdate(updated)
+        val nextCustomer = StradaleEngine.generateCustomerOffer(updated)
+        _uiState.update {
+            it.copy(
+                negotiatingCustomer = null,
+                currentCustomer = nextCustomer
+            )
+        }
+        showFeedback("$firstName salvo no Chat! Avise lá quando conseguir ${customer.requestedModelName}.", true)
+    }
+
+    fun jumpToMarketFromChat(modelName: String) {
+        _uiState.update {
+            it.copy(
+                showChatHub = false,
+                selectedChatId = null,
+                selectedTab = AppTab.MERCADO,
+                marketSearchQuery = modelName
+            )
+        }
+    }
+
+    fun notifyOrderCarArrived(chatId: String) {
+        if (_uiState.value.typingChatId == chatId) return
+        val current = _uiState.value.gameState
+        val chat = current.activeChats.firstOrNull { it.id == chatId } ?: return
+        if (!chat.isOrderLead || chat.isClosed) return
+        val matchingCar = current.ownedCars.firstOrNull { !it.inCollection && it.modelId == chat.carModelId }
+        if (matchingCar == null) {
+            showFeedback("Compre ${chat.carName} no Mercado primeiro para avisar o cliente!", false)
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        val firstName = chat.customer.name.substringBefore(" ")
+        val playerMsg = com.stradale.game.model.ChatMessage(
+            id = java.util.UUID.randomUUID().toString(),
+            fromPlayer = true,
+            text = "Oi $firstName! Boa notícia: ${chat.carName} acabou de chegar no nosso pátio! Você ainda está procurando?",
+            tacticLabel = "Carro em estoque",
+            timestampMillis = now
+        )
+        val chatsWithMsg = current.activeChats.map { c ->
+            if (c.id == chatId) c.copy(messages = c.messages + playerMsg, hasUnread = false) else c
+        }
+        persistAndUpdate(current.copy(activeChats = chatsWithMsg))
+        _uiState.update { it.copy(typingChatId = chatId) }
+
+        viewModelScope.launch {
+            delay(900L)
+            val latest = _uiState.value.gameState
+            val latestChat = latest.activeChats.firstOrNull { it.id == chatId }
+            val latestCar = latest.ownedCars.firstOrNull { !it.inCollection && it.modelId == chat.carModelId }
+            if (latestChat == null || latestCar == null) {
+                _uiState.update { it.copy(typingChatId = null) }
+                return@launch
+            }
+
+            val elapsedMinutes = ((System.currentTimeMillis() - latestChat.createdAtMillis) / 60_000L).coerceAtLeast(0L)
+            val stillInterestedChance = when {
+                elapsedMinutes <= 2L -> 88
+                elapsedMinutes <= 9L -> 72
+                elapsedMinutes <= 29L -> 55
+                else -> 38
+            }
+            val stillWants = kotlin.random.Random.nextInt(100) < stillInterestedChance
+
+            val updatedChats = latest.activeChats.map { c ->
+                if (c.id != chatId) {
+                    c
+                } else if (stillWants) {
+                    val replyText = listOf(
+                        "Opa!! Ainda estou procurando sim! Que notícia boa, manda sua proposta que vamos fechar!",
+                        "Quase fechei em outra loja hoje, mas prefiro com vocês! Quanto você faz nessa ${c.carName}?",
+                        "Show demais! Ainda tô com o dinheiro separado aqui. Manda o valor pra gente fechar negócio!"
+                    ).random()
+                    val reply = com.stradale.game.model.ChatMessage(
+                        id = java.util.UUID.randomUUID().toString(),
+                        fromPlayer = false,
+                        text = replyText,
+                        proposedPrice = c.customer.baseOfferPrice,
+                        timestampMillis = System.currentTimeMillis()
+                    )
+                    c.copy(
+                        ownedCarId = latestCar.instanceId,
+                        isOrderLead = false,
+                        mood = "Empolgado",
+                        round = 1,
+                        customerCounterOffer = c.customer.baseOfferPrice,
+                        lastAskingPrice = (c.customer.baseOfferPrice * 1.08).toLong(),
+                        messages = c.messages + reply,
+                        hasUnread = false
+                    )
+                } else {
+                    val boughtElsewhereText = listOf(
+                        "Poxa, demorou um pouquinho e acabei fechando uma igual em outra concessionária 😅 Fica pra próxima!",
+                        "Ah que pena! Acabei comprando outro carro essa semana porque não queria perder a oportunidade. Valeu mesmo assim!",
+                        "Já consegui comprar uma em outra loja enquanto aguardava! Obrigado por avisar, na próxima te procuro."
+                    ).random()
+                    val reply = com.stradale.game.model.ChatMessage(
+                        id = java.util.UUID.randomUUID().toString(),
+                        fromPlayer = false,
+                        text = boughtElsewhereText,
+                        timestampMillis = System.currentTimeMillis()
+                    )
+                    c.copy(
+                        isOrderLead = false,
+                        isClosed = true,
+                        mood = "Comprou fora",
+                        messages = c.messages + reply,
+                        hasUnread = false
+                    )
+                }
+            }
+            persistAndUpdate(latest.copy(activeChats = updatedChats))
+            _uiState.update { it.copy(typingChatId = null) }
+            if (stillWants) {
+                showFeedback("$firstName ainda quer a ${chat.carName}! Negociação liberada no chat!", true)
+            } else {
+                showFeedback("$firstName já comprou em outra loja enquanto esperava.", false)
+            }
+        }
+    }
+
+    fun checkOrderLeadInterest(chatId: String) {
+        if (_uiState.value.typingChatId == chatId) return
+        val current = _uiState.value.gameState
+        val chat = current.activeChats.firstOrNull { it.id == chatId } ?: return
+        if (!chat.isOrderLead || chat.isClosed) return
+
+        val now = System.currentTimeMillis()
+        val firstName = chat.customer.name.substringBefore(" ")
+        val playerMsg = com.stradale.game.model.ChatMessage(
+            id = java.util.UUID.randomUUID().toString(),
+            fromPlayer = true,
+            text = "Oi $firstName! Ainda estou garimpando a ${chat.carName} pra você. Segue procurando?",
+            timestampMillis = now
+        )
+        val chatsWithMsg = current.activeChats.map { c ->
+            if (c.id == chatId) c.copy(messages = c.messages + playerMsg, hasUnread = false) else c
+        }
+        persistAndUpdate(current.copy(activeChats = chatsWithMsg))
+        _uiState.update { it.copy(typingChatId = chatId) }
+
+        viewModelScope.launch {
+            delay(850L)
+            val latest = _uiState.value.gameState
+            val latestChat = latest.activeChats.firstOrNull { it.id == chatId }
+            if (latestChat == null) {
+                _uiState.update { it.copy(typingChatId = null) }
+                return@launch
+            }
+            val elapsedMinutes = ((System.currentTimeMillis() - latestChat.createdAtMillis) / 60_000L).coerceAtLeast(0L)
+            val stillWaitingChance = when {
+                elapsedMinutes <= 5L -> 90
+                elapsedMinutes <= 15L -> 75
+                else -> 52
+            }
+            val stillWaiting = kotlin.random.Random.nextInt(100) < stillWaitingChance
+            val updatedChats = latest.activeChats.map { c ->
+                if (c.id != chatId) {
+                    c
+                } else if (stillWaiting) {
+                    val reply = com.stradale.game.model.ChatMessage(
+                        id = java.util.UUID.randomUUID().toString(),
+                        fromPlayer = false,
+                        text = "Sim, continuo no aguardo! Assim que chegar no seu estoque me avisa aqui que a gente fecha!",
+                        timestampMillis = System.currentTimeMillis()
+                    )
+                    c.copy(mood = "Ainda procurando", messages = c.messages + reply, hasUnread = false)
+                } else {
+                    val reply = com.stradale.game.model.ChatMessage(
+                        id = java.util.UUID.randomUUID().toString(),
+                        fromPlayer = false,
+                        text = "Acabei fechando em outra loja agora há pouco 😅 Obrigado pela atenção, na próxima eu te chamo!",
+                        timestampMillis = System.currentTimeMillis()
+                    )
+                    c.copy(isOrderLead = false, isClosed = true, mood = "Comprou fora", messages = c.messages + reply, hasUnread = false)
+                }
+            }
+            persistAndUpdate(latest.copy(activeChats = updatedChats))
+            _uiState.update { it.copy(typingChatId = null) }
+        }
+    }
+
     fun sendChatCounterOffer(
         chatId: String,
         offerPrice: Long,
