@@ -37,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -232,6 +233,8 @@ private fun LojaOverviewTab(
     growthPct: Int,
     onRenameClick: () -> Unit
 ) {
+    var selectedSaleReceipt by remember { mutableStateOf<SaleRecord?>(null) }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
@@ -401,7 +404,7 @@ private fun LojaOverviewTab(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text("Últimas Vendas", style = MaterialTheme.typography.titleLarge, color = StradaleColors.TextPrimary)
-                    Text("Histórico recente da sua concessionária", fontSize = 11.5.sp, color = StradaleColors.TextSecondary)
+                    Text("Toque em qualquer venda para ver o comprovante", fontSize = 11.5.sp, color = StradaleColors.TextSecondary)
                 }
             }
         }
@@ -424,9 +427,20 @@ private fun LojaOverviewTab(
             }
         } else {
             items(gameState.recentSales, key = { it.id }) { sale ->
-                RecentSaleRichCard(sale = sale)
+                RecentSaleRichCard(
+                    sale = sale,
+                    onClick = { selectedSaleReceipt = sale }
+                )
             }
         }
+    }
+
+    selectedSaleReceipt?.let { sale ->
+        SaleReceiptDetailDialog(
+            sale = sale,
+            storeName = gameState.playerStoreName,
+            onDismiss = { selectedSaleReceipt = null }
+        )
     }
 }
 
@@ -1696,12 +1710,18 @@ private fun RealMoneyCheckoutDialog(
 }
 
 @Composable
-private fun RecentSaleRichCard(sale: SaleRecord) {
+private fun RecentSaleRichCard(
+    sale: SaleRecord,
+    onClick: () -> Unit
+) {
     val model = remember(sale.carName) {
         CarCatalog.cars.firstOrNull { it.name == sale.carName }
     }
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = BorderStroke(1.dp, StradaleColors.Divider),
@@ -1715,7 +1735,7 @@ private fun RecentSaleRichCard(sale: SaleRecord) {
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFF8FAFC),
+                color = Color.White,
                 border = BorderStroke(1.dp, Color(0xFFE6ECE9)),
                 modifier = Modifier.size(width = 68.dp, height = 44.dp)
             ) {
@@ -1775,6 +1795,266 @@ private fun RecentSaleRichCard(sale: SaleRecord) {
                         fontWeight = FontWeight.ExtraBold,
                         color = if (sale.profit >= 0) StradaleColors.AcceptGreen else StradaleColors.RejectRed
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SaleReceiptDetailDialog(
+    sale: SaleRecord,
+    storeName: String,
+    onDismiss: () -> Unit
+) {
+    val model = remember(sale.carName) {
+        CarCatalog.cars.firstOrNull { it.name == sale.carName }
+    }
+    val estimatedCost = (sale.salePrice - sale.profit).coerceAtLeast(0L)
+    val marginPct = if (estimatedCost > 0L) {
+        ((sale.profit.toDouble() / estimatedCost.toDouble()) * 100.0)
+    } else 0.0
+    val formattedDate = remember(sale.timestampMillis) {
+        if (sale.timestampMillis > 0L) {
+            java.text.SimpleDateFormat("dd/MM/yyyy · HH:mm", java.util.Locale("pt", "BR"))
+                .format(java.util.Date(sale.timestampMillis))
+        } else {
+            "Venda registrada"
+        }
+    }
+    val nfCode = remember(sale.id) { "NF #STR-${sale.id.take(6).uppercase()}" }
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 14.dp)
+        ) {
+            Column {
+                // Dark Receipt Header
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF03261E), StradaleColors.RacingGreen)))
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "COMPROVANTE DE VENDA · $nfCode",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.6.sp,
+                                color = StradaleColors.LimeNeon
+                            )
+                            Text(
+                                text = sale.carName,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "$storeName · $formattedDate",
+                                fontSize = 10.5.sp,
+                                color = Color.White.copy(alpha = 0.74f)
+                            )
+                        }
+                        if (model != null) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(model.rarity.badgeBgHex)
+                            ) {
+                                Text(
+                                    text = model.rarity.label.uppercase(),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(model.rarity.colorHex)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Pure white Car Hero Stage
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(112.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, StradaleColors.Divider)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(8.dp)) {
+                            CarIllustration(
+                                modelId = model?.id ?: "audi_a3_sportback_16",
+                                bodyType = model?.bodyType ?: BodyType.HATCH,
+                                contentDescription = sale.carName,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+
+                    // Buyer Info Row
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFF6F9F8),
+                        border = BorderStroke(1.dp, StradaleColors.Divider)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CustomerAvatar(
+                                customerName = sale.customerName,
+                                accentColorHex = 0xFF047857,
+                                size = 38.dp
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("COMPRADOR", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = StradaleColors.TextSecondary)
+                                Text(sale.customerName, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = StradaleColors.TextPrimary)
+                                if (model != null) {
+                                    Text(
+                                        text = "${model.year} · ${model.horsepower} cv · ${model.bodyType.label}",
+                                        fontSize = 10.5.sp,
+                                        color = StradaleColors.TextSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Financial Breakdown
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFFF8FAFC),
+                        border = BorderStroke(1.dp, StradaleColors.Divider)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Valor da venda", fontSize = 12.sp, color = StradaleColors.TextSecondary)
+                                Text(CurrencyFormatter.formatFullBrl(sale.salePrice), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = StradaleColors.TextPrimary)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Custo de aquisição", fontSize = 12.sp, color = StradaleColors.TextSecondary)
+                                Text(CurrencyFormatter.formatFullBrl(estimatedCost), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = StradaleColors.TextSecondary)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Margem sobre custo", fontSize = 12.sp, color = StradaleColors.TextSecondary)
+                                Text(
+                                    text = "${if (marginPct >= 0) "+" else ""}${String.format(java.util.Locale("pt", "BR"), "%.1f", marginPct)}%",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (marginPct >= 0) StradaleColors.AcceptGreen else StradaleColors.RejectRed
+                                )
+                            }
+                            HorizontalDivider(color = StradaleColors.Divider, thickness = 1.dp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Lucro líquido", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = StradaleColors.TextPrimary)
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (sale.profit >= 0) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
+                                ) {
+                                    Text(
+                                        text = "${if (sale.profit >= 0) "+" else ""}${CurrencyFormatter.formatFullBrl(sale.profit)}",
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = if (sale.profit >= 0) StradaleColors.AcceptGreen else StradaleColors.RejectRed
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Boosts / Extras badges
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (sale.usedIpva) {
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = Color(0xFFDCFCE7),
+                                border = BorderStroke(1.dp, StradaleColors.AcceptGreen.copy(alpha = 0.4f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Rounded.Verified, contentDescription = null, tint = StradaleColors.AcceptGreen, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("IPVA Pago ✓", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = StradaleColors.DeepEmerald)
+                                }
+                            }
+                        }
+                        if (sale.usedSuperLucro) {
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = Color(0xFFFEF3C7),
+                                border = BorderStroke(1.dp, Color(0xFFD97706).copy(alpha = 0.4f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Super Lucro 1,5× ✓", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF92400E))
+                                }
+                            }
+                        }
+                        if (!sale.usedIpva && !sale.usedSuperLucro) {
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = Color(0xFFF1F5F9)
+                            ) {
+                                Text(
+                                    text = "Venda padrão · Sem boosts",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = StradaleColors.TextSecondary
+                                )
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = StradaleColors.DeepEmerald,
+                            contentColor = StradaleColors.LimeNeon
+                        )
+                    ) {
+                        Text("Fechar Comprovante", fontWeight = FontWeight.Black, fontSize = 13.5.sp)
+                    }
                 }
             }
         }

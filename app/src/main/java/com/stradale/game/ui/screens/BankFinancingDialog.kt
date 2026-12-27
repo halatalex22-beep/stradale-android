@@ -105,24 +105,41 @@ fun BankFinancingDialog(
     val haptics = LocalHapticFeedback.current
     val ownsStradaleBank = (gameState.ownedBusinesses["biz_bank"] ?: 0) > 0
 
-    // Deterministic credit bureau profile for this customer
+    // Deterministic realistic credit bureau & customer budget profile
     val hash = remember(customer.id) { abs(customer.id.hashCode()) }
     val creditScore = remember(customer.id, customer.defaultRiskPercent) {
+        val bucket = hash % 100
         val base = when {
-            customer.defaultRiskPercent <= 2 -> 730 + (hash % 210) // 730..939
-            customer.defaultRiskPercent <= 10 -> 580 + (hash % 210) // 580..789
-            else -> 390 + (hash % 220) // 390..609
+            customer.defaultRiskPercent >= 12 -> 350 + (hash % 230) // 350..579
+            bucket < 22 -> 370 + ((hash / 3) % 145)                 // 22% Risco Alto (370..514)
+            bucket < 58 -> 520 + ((hash / 5) % 160)                 // 36% Regular (520..679)
+            bucket < 85 -> 680 + ((hash / 7) % 120)                 // 27% Bom (680..799)
+            else -> 800 + ((hash / 11) % 145)                       // 15% Excelente (800..944)
         }
-        base.coerceIn(340, 965)
+        base.coerceIn(340, 955)
     }
     val maskedCpf = remember(hash) {
         val mid1 = 100 + (hash % 899)
         val mid2 = 100 + ((hash / 7) % 899)
         "***.$mid1.$mid2-**"
     }
-    val monthlyIncome = remember(askingPrice, creditScore) {
-        val factor = if (creditScore >= 720) 0.14 else if (creditScore >= 580) 0.10 else 0.075
-        (((askingPrice * factor) / 500.0).roundToLong() * 500L).coerceAtLeast(3_500L)
+    val maxComfortableDownPct = remember(hash, creditScore) {
+        val r = (hash / 13) % 100
+        when {
+            creditScore >= 780 && r < 45 -> 50
+            r < 55 -> 30
+            else -> 20
+        }
+    }
+    val monthlyIncome = remember(askingPrice, creditScore, hash) {
+        val spread = 0.85 + ((hash % 35) / 100.0) // 0.85..1.19
+        val factor = when {
+            creditScore >= 780 -> 0.088
+            creditScore >= 650 -> 0.072
+            creditScore >= 520 -> 0.060
+            else -> 0.048
+        }
+        (((askingPrice * factor * spread) / 500.0).roundToLong() * 500L).coerceAtLeast(3_500L)
     }
 
     val banks = remember(ownsStradaleBank) {
@@ -130,10 +147,10 @@ fun BankFinancingDialog(
             PartnerBank(
                 id = "stradale",
                 name = if (ownsStradaleBank) "Stradale Bank (Sua Holding)" else "Stradale Bank",
-                subtitle = if (ownsStradaleBank) "1,39% a.m. · Retorno VIP +6%" else "1,49% a.m. · Aprovação rápida",
+                subtitle = if (ownsStradaleBank) "1,39% a.m. · Retorno VIP +6% · Score ≥ 580" else "1,49% a.m. · Score ≥ 580",
                 monthlyRate = if (ownsStradaleBank) 0.0139 else 0.0149,
-                minScore = 560,
-                approvalBonus = if (ownsStradaleBank) 14 else 6,
+                minScore = 580,
+                approvalBonus = if (ownsStradaleBank) 12 else 4,
                 closingBonus = if (ownsStradaleBank) 20 else 15,
                 commissionFraction = if (ownsStradaleBank) 0.06 else 0.035,
                 accentHex = 0xFF047857
@@ -141,10 +158,10 @@ fun BankFinancingDialog(
             PartnerBank(
                 id = "autocred",
                 name = "Banco AutoCred",
-                subtitle = "1,89% a.m. · Aprova score baixo",
-                monthlyRate = 0.0189,
-                minScore = 400,
-                approvalBonus = 22,
+                subtitle = "2,19% a.m. · Aprova score baixo (≥ 420)",
+                monthlyRate = 0.0219,
+                minScore = 420,
+                approvalBonus = 20,
                 closingBonus = 12,
                 commissionFraction = 0.02,
                 accentHex = 0xFF1D4ED8
@@ -152,10 +169,10 @@ fun BankFinancingDialog(
             PartnerBank(
                 id = "prime",
                 name = "Prime Motors Bank",
-                subtitle = "1,19% a.m. · Exige score alto",
-                monthlyRate = 0.0119,
-                minScore = 700,
-                approvalBonus = -6,
+                subtitle = "1,15% a.m. · Exige score alto (≥ 720)",
+                monthlyRate = 0.0115,
+                minScore = 720,
+                approvalBonus = -8,
                 closingBonus = 24,
                 commissionFraction = 0.05,
                 accentHex = 0xFFB45309
@@ -185,23 +202,48 @@ fun BankFinancingDialog(
         ((financedValue * factor) / 10.0).roundToLong() * 10L
     }
     val bankCommission = (((financedValue * bank.commissionFraction) / 500.0).roundToLong() * 500L).coerceAtLeast(1_000L)
+    val incomeCommitmentPct = ((monthlyPayment * 100.0) / monthlyIncome.coerceAtLeast(1L)).toInt().coerceIn(1, 150)
 
+    // Bank approval probability: bank likes high score, high down payment, shorter terms
     val approvalChance = remember(creditScore, bank, downPaymentPct, installments) {
-        var chance = 52 + ((creditScore - bank.minScore) / 6)
+        var chance = 46 + ((creditScore - bank.minScore) / 5)
         chance += bank.approvalBonus
         chance += when (downPaymentPct) {
-            50 -> 20
+            50 -> 24
             30 -> 8
-            else -> -4
+            else -> -12
         }
-        if (installments >= 48) chance += 4
-        chance.coerceIn(12, 97)
+        chance += when (installments) {
+            24 -> 6
+            36 -> 3
+            48 -> 0
+            else -> -5
+        }
+        chance.coerceIn(8, 96)
+    }
+
+    // Customer acceptance probability: customer hesitates if down payment > their cash or installment > 32% of income
+    val customerAcceptChance = remember(downPaymentPct, maxComfortableDownPct, incomeCommitmentPct, bank.monthlyRate) {
+        var chance = 92
+        val downOver = downPaymentPct - maxComfortableDownPct
+        if (downOver >= 30) chance -= 58
+        else if (downOver >= 20) chance -= 42
+        else if (downOver >= 10) chance -= 24
+
+        when {
+            incomeCommitmentPct > 50 -> chance -= 52
+            incomeCommitmentPct > 40 -> chance -= 34
+            incomeCommitmentPct > 32 -> chance -= 16
+            incomeCommitmentPct <= 24 -> chance += 5
+        }
+        if (bank.monthlyRate >= 0.02) chance -= 8 // high interest makes customer think twice
+        chance.coerceIn(10, 96)
     }
 
     val (scoreLabel, scoreColor, scoreBg) = when {
-        creditScore >= 750 -> Triple("EXCELENTE", Color(0xFF047857), Color(0xFFDCFCE7))
-        creditScore >= 600 -> Triple("BOM", Color(0xFF1D4ED8), Color(0xFFDBEAFE))
-        creditScore >= 480 -> Triple("REGULAR", Color(0xFFB45309), Color(0xFFFEF3C7))
+        creditScore >= 800 -> Triple("EXCELENTE", Color(0xFF047857), Color(0xFFDCFCE7))
+        creditScore >= 680 -> Triple("BOM", Color(0xFF1D4ED8), Color(0xFFDBEAFE))
+        creditScore >= 520 -> Triple("REGULAR", Color(0xFFB45309), Color(0xFFFEF3C7))
         else -> Triple("RISCO ALTO", Color(0xFFDC2626), Color(0xFFFEE2E2))
     }
 
@@ -372,6 +414,12 @@ fun BankFinancingDialog(
                                             fontWeight = FontWeight.SemiBold,
                                             color = StradaleColors.TextSecondary
                                         )
+                                        Text(
+                                            text = "Entrada máx. confortável: $maxComfortableDownPct%",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = StradaleColors.RacingGreen
+                                        )
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -532,8 +580,14 @@ fun BankFinancingDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Entrada (${downPaymentPct}%)", fontSize = 11.sp, color = Color.White.copy(alpha = 0.72f))
-                                Text(CurrencyFormatter.formatCompactBrl(downPaymentValue), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("Entrada ($downPaymentPct%)", fontSize = 11.sp, color = Color.White.copy(alpha = 0.72f))
+                                Text(
+                                    text = CurrencyFormatter.formatCompactBrl(downPaymentValue) +
+                                        if (downPaymentPct > maxComfortableDownPct) " (puxada!)" else "",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (downPaymentPct > maxComfortableDownPct) Color(0xFFFACC15) else Color.White
+                                )
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -546,15 +600,50 @@ fun BankFinancingDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Retorno bancário (bônus p/ loja)", fontSize = 11.sp, color = Color.White.copy(alpha = 0.72f))
-                                Text("+${CurrencyFormatter.formatCompactBrl(bankCommission)}", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = StradaleColors.MintAccent)
+                                Text("Comprometimento da renda", fontSize = 11.sp, color = Color.White.copy(alpha = 0.72f))
+                                val commitColor = when {
+                                    incomeCommitmentPct <= 30 -> StradaleColors.LimeNeon
+                                    incomeCommitmentPct <= 42 -> Color(0xFFFACC15)
+                                    else -> Color(0xFFF87171)
+                                }
+                                Text(
+                                    text = "$incomeCommitmentPct% da renda",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = commitColor
+                                )
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Chance de aprovação no banco", fontSize = 11.sp, color = Color.White.copy(alpha = 0.72f))
-                                Text("$approvalChance%", fontSize = 12.5.sp, fontWeight = FontWeight.Black, color = if (approvalChance >= 65) StradaleColors.LimeNeon else Color(0xFFFACC15))
+                                Text("Retorno bancário (bônus p/ loja)", fontSize = 11.sp, color = Color.White.copy(alpha = 0.72f))
+                                Text("+${CurrencyFormatter.formatCompactBrl(bankCommission)}", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = StradaleColors.MintAccent)
+                            }
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.14f), thickness = 1.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("1. Aprovação no banco", fontSize = 11.sp, color = Color.White.copy(alpha = 0.80f))
+                                Text(
+                                    text = "$approvalChance%",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (approvalChance >= 65) StradaleColors.LimeNeon else if (approvalChance >= 45) Color(0xFFFACC15) else Color(0xFFF87171)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("2. Cliente aceitar parcela/entrada", fontSize = 11.sp, color = Color.White.copy(alpha = 0.80f))
+                                Text(
+                                    text = "$customerAcceptChance%",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (customerAcceptChance >= 65) StradaleColors.LimeNeon else if (customerAcceptChance >= 45) Color(0xFFFACC15) else Color(0xFFF87171)
+                                )
                             }
                         }
                     }
@@ -597,7 +686,7 @@ fun BankFinancingDialog(
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
                                     Text(
-                                        text = "CRÉDITO APROVADO PELO BANCO!",
+                                        text = "CRÉDITO APROVADO & CLIENTE ACEITOU!",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Black,
                                         color = StradaleColors.DeepEmerald
@@ -644,20 +733,30 @@ fun BankFinancingDialog(
                                 scope.launch {
                                     delay(950L)
                                     isSubmittingToBank = false
-                                    val roll = Random.nextInt(1, 101)
-                                    if (roll <= approvalChance) {
-                                        approvedResult = BankFinancingApproval(
-                                            bankName = bank.name,
-                                            creditScore = creditScore,
-                                            downPaymentPercent = downPaymentPct,
-                                            installments = installments,
-                                            monthlyPayment = monthlyPayment,
-                                            closingBonusPercent = bank.closingBonus,
-                                            bankCommissionBrl = bankCommission
-                                        )
-                                    } else {
-                                        rejectionReason = "Ficha recusada pelo ${bank.name} (Score $creditScore). Tente aumentar a entrada para 50% ou enviar pelo Banco AutoCred."
+                                    val bankRoll = Random.nextInt(1, 101)
+                                    if (bankRoll > approvalChance) {
+                                        rejectionReason = "Banco recusou: ${bank.name} negou a ficha (Score $creditScore). Tente aumentar a entrada ou enviar pelo Banco AutoCred."
+                                        return@launch
                                     }
+                                    val customerRoll = Random.nextInt(1, 101)
+                                    if (customerRoll > customerAcceptChance) {
+                                        val firstName = customer.name.substringBefore(" ")
+                                        rejectionReason = if (downPaymentPct > maxComfortableDownPct) {
+                                            "Banco aprovou, mas $firstName pensou melhor: \"Entrada de $downPaymentPct% ficou muito alta pra mim agora, consigo no máximo $maxComfortableDownPct%!\""
+                                        } else {
+                                            "Banco aprovou, mas $firstName achou a parcela pesada: \"${installments}× de ${CurrencyFormatter.formatFullBrl(monthlyPayment)} compromete $incomeCommitmentPct% da minha renda! Consegue esticar as parcelas?\""
+                                        }
+                                        return@launch
+                                    }
+                                    approvedResult = BankFinancingApproval(
+                                        bankName = bank.name,
+                                        creditScore = creditScore,
+                                        downPaymentPercent = downPaymentPct,
+                                        installments = installments,
+                                        monthlyPayment = monthlyPayment,
+                                        closingBonusPercent = bank.closingBonus,
+                                        bankCommissionBrl = bankCommission
+                                    )
                                 }
                             },
                             enabled = !isCheckingBureau && !isSubmittingToBank,
