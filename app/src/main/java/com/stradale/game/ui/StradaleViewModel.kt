@@ -991,7 +991,7 @@ class StradaleViewModel(application: Application) : AndroidViewModel(application
         )
         val updated = current.copy(activeChats = (listOf(orderChat) + current.activeChats).take(15))
         persistAndUpdate(updated)
-        val nextCustomer = StradaleEngine.generateCustomerOffer(updated)
+        val nextCustomer = StradaleEngine.generateCustomer(updated)
         _uiState.update {
             it.copy(
                 negotiatingCustomer = null,
