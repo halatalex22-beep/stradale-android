@@ -103,7 +103,8 @@ fun BankFinancingDialog(
 ) {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val ownsStradaleBank = (gameState.ownedBusinesses["biz_bank"] ?: 0) > 0
+    val bankLevel = (gameState.ownedBusinesses["biz_financeira"] ?: 0).coerceIn(0, 5)
+    val ownsStradaleBank = bankLevel > 0
 
     // Deterministic realistic credit bureau & customer budget profile
     val hash = remember(customer.id) { abs(customer.id.hashCode()) }
@@ -142,17 +143,41 @@ fun BankFinancingDialog(
         (((askingPrice * factor * spread) / 500.0).roundToLong() * 500L).coerceAtLeast(3_500L)
     }
 
-    val banks = remember(ownsStradaleBank) {
+    val banks = remember(bankLevel) {
+        val ownRate = when (bankLevel) {
+            1 -> 0.0139
+            2 -> 0.0129
+            3 -> 0.0119
+            4 -> 0.0109
+            5 -> 0.0099
+            else -> 0.0149
+        }
+        val ownRateText = String.format(java.util.Locale("pt", "BR"), "%.2f%%", ownRate * 100.0)
+        val ownCommission = if (bankLevel > 0) 0.035 + (bankLevel * 0.015) else 0.035 // Nv5 = 11%
+        val ownCommissionText = String.format(java.util.Locale("pt", "BR"), "%.1f%%", ownCommission * 100.0)
+        val ownMinScore = if (bankLevel > 0) (580 - bankLevel * 20) else 580 // Nv5 = 480
+        val ownClosingBonus = when (bankLevel) {
+            1 -> 18
+            2 -> 20
+            3 -> 22
+            4 -> 25
+            5 -> 28
+            else -> 15
+        }
         listOf(
             PartnerBank(
                 id = "stradale",
-                name = if (ownsStradaleBank) "Stradale Bank (Sua Holding)" else "Stradale Bank",
-                subtitle = if (ownsStradaleBank) "1,39% a.m. · Retorno VIP +6% · Score ≥ 580" else "1,49% a.m. · Score ≥ 580",
-                monthlyRate = if (ownsStradaleBank) 0.0139 else 0.0149,
-                minScore = 580,
-                approvalBonus = if (ownsStradaleBank) 12 else 4,
-                closingBonus = if (ownsStradaleBank) 20 else 15,
-                commissionFraction = if (ownsStradaleBank) 0.06 else 0.035,
+                name = if (ownsStradaleBank) "Financeira Stradale Bank (Nv $bankLevel/5)" else "Stradale Bank",
+                subtitle = if (ownsStradaleBank) {
+                    "SEU BANCO · $ownRateText a.m. · Retorno +$ownCommissionText · Score ≥ $ownMinScore"
+                } else {
+                    "1,49% a.m. · Score ≥ 580"
+                },
+                monthlyRate = ownRate,
+                minScore = ownMinScore,
+                approvalBonus = if (ownsStradaleBank) (8 + bankLevel * 3) else 4,
+                closingBonus = ownClosingBonus,
+                commissionFraction = ownCommission,
                 accentHex = 0xFF047857
             ),
             PartnerBank(
